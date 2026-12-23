@@ -63,6 +63,7 @@ incoming = queue.Queue()
 work = jobs.Queue(lambda *args: incoming.put(args))
 progress, pictures, errors = {}, {}, []
 session = set()
+lookup_errors = []
 thumb_requests = queue.Queue()
 requested = set()
 setup = closing = False
@@ -133,6 +134,34 @@ def fmt_size(n):
     return f"{n/2**30:.2f} GB" if n >= 2**30 else f"{n/2**20:.1f} MB"
 
 
+def lookup_message():
+    if not lookup_errors:
+        return ""
+    reason = lookup_errors[-1].casefold().replace("’", "'")
+    if "sign in to confirm" in reason or "not a bot" in reason:
+        return tr("YouTube 본인 확인 필요 · 브라우저에서 영상을 확인하세요.|YouTube requires verification. Check the video in a browser.|YouTube 要求身份验证，请在浏览器中查看视频。")
+    return tr("링크와 네트워크를 확인하세요. 자세한 내용은 오류 보기를 눌러 주세요.|Check the URL and network. See Errors for details.|请检查链接和网络，点击查看错误了解详情。")
+
+
+def show_empty():
+    if tree.get_children():
+        hint.place_forget()
+        return
+    if records:
+        title = tr("조건에 맞는 영상이 없어요|No matching videos|没有匹配的视频")
+        detail = tr("검색어나 날짜 필터를 조정해 보세요.|Try changing your search or date filter.|请调整搜索词或日期筛选条件。")
+    elif work.busy():
+        title, detail = tr("목록을 불러오는 중…|Reading links…|正在获取列表…"), ""
+    elif lookup_errors:
+        title, detail = tr("영상을 불러오지 못했어요|Could not load videos|无法加载视频"), lookup_message()
+    else:
+        title = tr("저장할 영상을 추가하세요|Add videos to get started|添加要保存的视频")
+        detail = tr("위에 링크를 붙여넣고 ‘목록 추가’를 누르세요.|Paste a link above and choose Add links.|粘贴链接后点击“添加列表”。")
+    headline.configure(text=title)
+    explanation.configure(text=detail)
+    hint.place(relx=.5, rely=.56, anchor="center")
+
+
 def draw():
     needle = search.get().casefold().strip()
     after = start_date.get().replace("-", "").strip()
@@ -159,6 +188,7 @@ def draw():
         tree.item(key, values=values, image=pictures.get(key, ""),
                   tags=("selected" if key in selected else "plain",))
     tree.set_children("", *visible)
+    show_empty()
     stats.set(tr("표시|Shown|显示") + f" {len(visible)}/{len(records)}    " +
               tr("선택|Selected|已选") + f" {len(selected)}    " +
               tr("예상|Estimate|预估") + (" ≈ " + fmt_size(estimate) if known else " —") +
@@ -192,7 +222,7 @@ def clear():
         for key in records:
             if tree.exists(key):
                 tree.delete(key)
-        for collection in (records, selected, pictures, requested, progress, session, errors):
+        for collection in (records, selected, pictures, requested, progress, session, errors, lookup_errors):
             collection.clear()
         note.set("")
         changed()
@@ -251,16 +281,18 @@ def act(action):
         if action == "load":
             if not work.busy():
                 errors.clear()
+                lookup_errors.clear()
                 session.clear()
             work.add(urls)
             mark_started()
-            entry.delete("1.0", "end")
+            show_empty()
             note.set(tr("목록 조회 중…|Reading links…|正在获取列表…"))
         else:
             Path(prefs["dest"]).mkdir(parents=True, exist_ok=True)
             if not work.busy():
                 session.clear()
                 errors.clear()
+                lookup_errors.clear()
             work.save([dict(records[k]) for k in ids], prefs["dest"], prefs["mode"],
                       int(prefs["workers"]), prefs["naming"], prefs["group"])
             session.update(ids)
@@ -328,6 +360,8 @@ def poll():
         elif kind in ("error", "setup_error"):
             if kind == "setup_error":
                 setup = False
+            if kind == "error" and not key:
+                lookup_errors.append(str(value))
             errors.append(str(key) + " " + str(value))
             note.set(errors[-1])
         elif kind == "ready":
@@ -348,8 +382,11 @@ def poll():
     if was_busy and not busy and not closing:
         root.bell()
         failed = sum(records[k].get("status") == "failed" for k in session if k in records)
-        note.set(tr("작업 종료 · 실패|Finished · Failed|任务结束 · 失败") + f" {failed}" +
-                 ("   " + errors[-1] if errors else ""))
+        if lookup_errors:
+            note.set(tr("조회 실패|Lookup failures|加载失败") + f" {len(lookup_errors)}  ·  " + lookup_message())
+        else:
+            note.set(tr("처리 종료 · 저장 실패|Finished · Save failures|任务结束 · 保存失败") + f" {failed}")
+        show_empty()
     was_busy = busy
     if closing and not busy and not setup:
         persist()
@@ -375,7 +412,7 @@ def set_pref(k, value):
 
 
 def build(saved=""):
-    global entry, tree, bar, dest
+    global entry, tree, bar, dest, hint, headline, explanation
     for widget in root.winfo_children():
         widget.destroy()
     dark = prefs["dark"]
@@ -399,7 +436,7 @@ def build(saved=""):
     style.map("Treeview", background=[("selected", tint)], foreground=[("selected", ink)])
     style.configure("Horizontal.TProgressbar", background=accent, troughcolor=tint)
     root.configure(bg=bg)
-    panel = ttk.Frame(root, padding=18)
+    panel = ttk.Frame(root, padding=14)
     panel.pack(fill="both", expand=True)
 
     def row():
@@ -433,7 +470,7 @@ def build(saved=""):
     button(head, "라이트|Light|浅色" if dark else "다크|Dark|深色", lambda: set_pref("dark", not dark))
     label(row(), "01   YouTube 링크    ·    영상, 채널, 재생목록을 한 줄에 하나씩 추가하세요.|01   YouTube links    ·    Drop or paste one video, channel or playlist per line.|01   YouTube 链接    ·    每行一个视频、频道或播放列表。")
     links = row()
-    entry = put(tk.Text(links, width=25, height=3, font=font, relief="flat", padx=10,
+    entry = put(tk.Text(links, width=25, height=2, font=font, relief="flat", padx=10,
                         pady=7, bg=card, fg=ink, insertbackground=ink, undo=True), True)
     entry.insert("end", saved)
     if hasattr(root, "TkdndVersion") and hasattr(entry, "drop_target_register"):
@@ -471,6 +508,13 @@ def build(saved=""):
     scroll.pack(side="right", fill="y")
     tree.configure(yscrollcommand=scroll.set)
     tree.pack(expand=True, fill="both")
+    hint = tk.Frame(tree, bg=card)
+    headline = tk.Label(hint, bg=card, fg=ink, font=("Malgun Gothic", 13, "bold"))
+    headline.pack()
+    explanation = tk.Label(hint, bg=card, fg=muted, font=font)
+    explanation.pack(pady=4)
+    if lookup_errors and not work.busy():
+        note.set(tr("조회 실패|Lookup failures|加载失败") + f" {len(lookup_errors)}  ·  " + lookup_message())
     summary = row()
     put(ttk.Label(summary, textvariable=stats), True)
     label(summary, "파일 저장 권한을 확인하세요.|Save authorized content only.|请仅保存获授权的内容。")
@@ -502,7 +546,7 @@ def build(saved=""):
 
 
 root.title("TubeDrop")
-root.geometry("1080x740")
+root.geometry("1080x660")
 root.minsize(940, 620)
 root.protocol("WM_DELETE_WINDOW", close)
 try:
