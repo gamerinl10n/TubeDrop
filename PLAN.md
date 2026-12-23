@@ -8,3 +8,7 @@
 Acceptance: deduplicate inputs, reject unrelated hosts, select before saving, distinguish output formats and archives, and handle missing helpers. Test with python -m unittest -v and TubeDrop.exe --smoke. Check a permitted sample separately before release.
 
 Review: a subtitle request can succeed without creating a file. Check SRT presence and skip archive writes for subtitle requests. Windows login failed locally (1385). No push run appeared for the initial implementation. Use PR verification on Windows. No release approval implied.
+
+## 0.2
+
+Keep GitHub release downloads in portable.py. The UI requests permission and serializes setup with the queue. Preserve existing files and validate downloads before extraction. Verify digest rejection, repair, startup, actual upstream retrieval and four version commands on the Windows runner. Publish only the app, README and license in the test artifact. No external media request during CI.

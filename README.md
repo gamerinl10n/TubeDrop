@@ -6,7 +6,9 @@ Windows 10/11 x64용 YouTube 일괄 저장 도구입니다. 한국어 화면에�
 
 [Windows portable 실행 기록](https://github.com/gamerinl10n/TubeDrop/actions/workflows/windows.yml)에서 성공한 실행의 Artifacts에 있는 TubeDrop-Windows-x64를 받아 압축을 풉니다. 앱은 서명되지 않은 시험 버전입니다. 회사 기기는 사내 정책을 먼저 확인하세요.
 
-실행 파일과 같은 폴더에 다음 도구를 각각 준비합니다. 시스템 설치나 PATH 변경은 필요 없습니다. 외부 도구는 이 저장소의 라이선스에 포함되지 않습니다.
+**TubeDrop.exe → 도구 준비 → 확인**을 누르면 최신 보조 파일을 GitHub에서 받아 앱과 같은 폴더에 둡니다. 첫 준비에는 인터넷과 폴더 쓰기 권한이 필요합니다. 새 파일은 크기와 SHA-256을 대조합니다. 기존 파일은 검증하거나 덮어쓰지 않으므로 신뢰할 수 있는 빈 폴더에서 시작하세요. 목록 조회 시에도 누락 파일 준비를 제안합니다.
+
+자동 준비가 어렵다면 다음 표를 참고해 수동으로 준비할 수 있습니다. 시스템 설치나 PATH 변경은 필요 없습니다. 외부 도구는 이 저장소의 라이선스에 포함되지 않습니다.
 
 | 공식 배포처 | 필요한 파일 |
 | --- | --- |
@@ -28,7 +30,7 @@ Windows 10/11 x64용 YouTube 일괄 저장 도구입니다. 한국어 화면에�
 
 ## 개발
 
-Windows Python 3.12 (Tk 포함)에서 저장소 루트에 보조 도구를 놓고 실행합니다.
+Windows Python 3.12 (Tk 포함)에서 실행합니다.
 
 ```powershell
 python -m unittest -v
@@ -37,4 +39,4 @@ python -m pip install pyinstaller==6.16.0
 python -m PyInstaller --onefile --windowed TubeDrop.py
 ```
 
-빌드 결과는 dist/TubeDrop.exe입니다. 보조 도구를 dist에 복사하세요. GitHub Actions에서는 실제 영상을 저장하지 않고 테스트 및 실행 창 시작·종료를 검사합니다.
+빌드 결과는 dist/TubeDrop.exe입니다. 앱의 도구 준비를 이용하세요. GitHub Actions에서는 실제 영상을 저장하지 않고 테스트 및 실행 창 시작·종료를 검사합니다.

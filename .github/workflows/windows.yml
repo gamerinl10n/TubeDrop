@@ -24,7 +24,19 @@ jobs:
         run: |
           $app = Start-Process dist/TubeDrop.exe -ArgumentList '--smoke' -PassThru
           if (!$app.WaitForExit(30000) -or $app.ExitCode -ne 0) { throw "Window smoke test failed" }
+      - name: Check upstream downloads and portable tool discovery
+        run: |
+          python -c "import portable; from pathlib import Path; portable.install(Path('dist'), print)"
+          if ($LASTEXITCODE) { throw 'Setup failed' }
+          foreach ($tool in 'yt-dlp','deno','ffmpeg','ffprobe') {
+            $flag = if ($tool -in 'ffmpeg','ffprobe') { '-version' } else { '--version' }
+            & "./dist/$tool.exe" $flag
+            if ($LASTEXITCODE) { throw "$tool failed" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: TubeDrop-Windows-x64
-          path: dist/TubeDrop.exe
+          path: |
+            dist/TubeDrop.exe
+            README.md
+            LICENSE
