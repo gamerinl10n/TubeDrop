@@ -108,9 +108,10 @@ def capture(tag):
         for c in w.winfo_children():
             if c.winfo_class() in ("Button","TCombobox"):
                 if not c.winfo_ismapped() or c.winfo_height()<c.winfo_reqheight()-3 or c.winfo_width()<c.winfo_reqwidth()-3:
-                    print("CLIPPED",tag,c,c.winfo_width(),c.winfo_height(),c.cget("text") if c.winfo_class()=="Button" else "")
+                    raise AssertionError((tag,c,c.winfo_width(),c.winfo_height()))
             audit(c)
     audit(r)
+    assert sum(ui.tree.column(k,"width") for k in ("#0", *ui.tree["columns"])) <= ui.tree.winfo_width()+2
 ui.lookup_errors.clear()
 ui.note.set("")
 ui.prefs.update(lang="한국어",dark=False)

@@ -521,7 +521,7 @@ def build(saved=""):
         c.bind("<<ComboboxSelected>>", lambda e: set_pref(key, keys[c.current()]))
 
     def tools_menu():
-        menu = tk.Menu(root, tearoff=False, bg=card, fg=ink, font=font)
+        menu = tk.Menu(settings, tearoff=False, bg=card, fg=ink, font=font)
         for name, fn in [("도구 준비|Get tools|获取工具",portable.install),
                          ("도구 업데이트|Update tools|更新工具",portable.update),
                          ("앱 업데이트 확인|Check app|检查版本",portable.check_app)]:
@@ -618,6 +618,15 @@ def build(saved=""):
         tree.heading(col, text=tr(name))
         tree.column(col, width=w, minwidth=30, stretch=col in ("title", "state"),
                     anchor="w" if col in ("title", "channel", "state") else "center")
+    def fit_columns(event):
+        # Keep progress visible even at minimum width.
+        fixed = 74 + 36 + 92 + 61 + 82
+        remaining = max(160, event.width - fixed - 6)
+        status_width = min(166, max(92, remaining // 3))
+        tree.column("state", width=status_width, stretch=False)
+        tree.column("title", width=remaining-status_width, stretch=True)
+
+    tree.bind("<Configure>", fit_columns)
     tree.tag_configure("plain", background=card)
     tree.tag_configure("selected", background=tint)
     tree.bind("<Button-1>", lambda e: toggle(tree.identify_row(e.y)))
@@ -637,7 +646,7 @@ def build(saved=""):
     explanation.pack(pady=4)
     if lookup_errors and not work.busy():
         note.set(tr("조회 실패|Lookup failures|加载失败") + f" {len(lookup_errors)}  ·  " + lookup_message())
-    if not note.get():
+    if not note.get() or "Ctrl+Enter" in note.get():
         note.set(tr("저장 권한이 있는 영상만 이용하세요.   ·   Ctrl+Enter  목록 추가|Save authorized videos only.   ·   Ctrl+Enter  Add links|请仅保存获授权的视频。   ·   Ctrl+Enter  添加列表"))
     draw()
 
