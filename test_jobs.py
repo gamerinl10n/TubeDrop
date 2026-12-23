@@ -13,7 +13,7 @@ class QueueTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        self.root = Path(tmp.name).resolve()
         self.events = []
         self.queue = jobs.Queue(lambda *parts: self.events.append(parts))
         self.key = "abcdefghijk"
