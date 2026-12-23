@@ -63,8 +63,6 @@ def download(video_id, folder, mode):
         "--newline", "--progress", "--retries", "3", "--fragment-retries", "3",
         "-P", str(dest), "-o", "%(title).110s [%(id)s] " + tag + ".%(ext)s",
     ]
-    if mode != "자막":
-        args += ["--download-archive", str(dest / (".tubedrop-" + tag + ".txt"))]
     if mode == "MP3":
         args += ["-x", "--audio-format", "mp3", "--audio-quality", "0"]
     elif mode == "자막":

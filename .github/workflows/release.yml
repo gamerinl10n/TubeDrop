@@ -1,0 +1,36 @@
+name: Publish verified Windows release
+on:
+  push:
+    branches: [master]
+    paths: [CHANGELOG.md]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+  pull-requests: read
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Match merged tree to the verified PR artifact
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" --jq 'map(select(.merged_at != null and .base.ref == "master"))[0].head.sha')
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]]
+          tree() { gh api "repos/$GH_REPO/git/commits/$1" --jq .tree.sha; }
+          test "$(tree "$GITHUB_SHA")" = "$(tree "$head")"
+          run=$(gh api "repos/$GH_REPO/actions/runs?head_sha=$head&event=pull_request&status=success" --jq '.workflow_runs | map(select(.path == ".github/workflows/windows.yml"))[0].id')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          gh run download "$run" -n TubeDrop-Windows-x64
+          sha256sum --check SHA256SUMS.txt
+          unzip -t TubeDrop-1.0.0-Windows-x64.zip
+          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          gh release create v1.0.0 TubeDrop-1.0.0-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "TubeDrop 1.0.0 · Windows x64" --notes-file notes.md
+          gh release view v1.0.0 --json url,assets,isDraft
+          gh release download v1.0.0 -p '*.zip' -D check
+          (cd check && sha256sum -c ../SHA256SUMS.txt)

@@ -38,3 +38,26 @@ class PortableTests(unittest.TestCase):
             self.assertFalse((root/"other.exe").exists())
             portable.install(root, self.messages.append)
             self.assertEqual(fetch.call_count, 3)
+
+    def test_update_rollback(self):
+        def stage(root, report):
+            for name in portable.missing(root):
+                (root / name).write_bytes(b"latest")
+
+        real = portable.os.replace
+
+        def replace(src, dst):
+            if src.name == "deno.exe":
+                raise PermissionError("in use")
+            real(src, dst)
+
+        with tempfile.TemporaryDirectory() as tmp, patch("portable.install", side_effect=stage):
+            root = Path(tmp)
+            (root/"yt-dlp.exe").write_bytes(b"old")
+            with patch("portable.os.replace", side_effect=replace):
+                with self.assertRaises(PermissionError):
+                    portable.update(root, self.messages.append)
+            self.assertEqual((root/"yt-dlp.exe").read_bytes(), b"old")
+            portable.update(root, self.messages.append)
+            self.assertFalse(portable.missing(root))
+            self.assertEqual((root/"yt-dlp.exe").read_bytes(), b"latest")

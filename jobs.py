@@ -1,0 +1,199 @@
+"""Thread-safe TubeDrop queue. emit must enqueue messages, never call Tk directly."""
+from collections import deque
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import threading
+
+import engine
+
+
+def number(value):
+    try:
+        return max(0, int(float(value)))
+    except (ValueError, TypeError, OverflowError):
+        return 0
+
+
+def metadata(row):
+    key = row.get("id")
+    if not isinstance(key, str) or not engine.VIDEO.fullmatch(key):
+        return None
+    date = str(row.get("upload_date") or "")
+    if not re.fullmatch(r"[0-9]{8}", date):
+        stamp = number(row.get("timestamp"))
+        date = datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y%m%d") if 0 < stamp < 4102444800 else ""
+    duration = number(row.get("duration"))
+    size = number(row.get("filesize") or row.get("filesize_approx"))
+    return dict(id=key, title=row.get("title") or key,
+                channel=row.get("channel") or row.get("uploader") or "",
+                date=date, duration=duration, size=size or duration * 250000,
+                thumbnail=f"https://i.ytimg.com/vi/{key}/mqdefault.jpg")
+
+
+def destination(folder, item, grouping):
+    root = Path(folder).resolve()
+    if grouping == "none":
+        return root
+    if grouping == "channel":
+        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", item.get("channel") or "")[:48].strip(" .")
+        if not name or Path(name).is_reserved():
+            name = "Unknown"
+    elif grouping == "year":
+        date = item.get("date") or ""
+        name = date[:4] if re.fullmatch("[0-9]{8}", date) else "Unknown"
+    else:
+        raise ValueError("Invalid grouping")
+    dest = (root / name).resolve()
+    if dest.parent != root:
+        raise ValueError("Unsafe output folder")
+    return dest
+
+
+def command(key, dest, mode, naming):
+    args = engine.download(key, dest, mode)
+    prefix = {"title": "", "date": "%(upload_date|Unknown)s - ",
+              "channel": "%(channel|Unknown).36s - "}[naming]
+    i = args.index("-o") + 1
+    args[i] = prefix + args[i].replace("110s", "85s")
+    return args
+
+
+def complete(dest, key, mode):
+    tag = engine.MODES[mode]
+    pattern = re.escape(f"[{key}] {tag}") + {
+        "mp3": r"\.mp3", "subs": r"\.[\w.-]+\.srt"
+    }.get(tag, r"\.mp4") + "$"
+    return any(re.search(pattern, p.name) and not p.is_symlink() and p.is_file()
+               and p.stat().st_size > 0 for p in dest.iterdir())
+
+
+def terminate(proc):
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        killer = Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"
+        try:
+            subprocess.run([str(killer), "/PID", str(proc.pid), "/T", "/F"],
+                           creationflags=subprocess.CREATE_NO_WINDOW, timeout=8,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    if proc.poll() is None:
+        proc.kill()
+
+
+class Queue:
+    def __init__(self, emit):
+        self.emit = emit
+        self.lock = threading.RLock()
+        self.pending = deque()
+        self.active = {}
+        self.keys = set()
+        self.limit = 1
+        self.epoch = threading.Event()
+
+    def busy(self):
+        with self.lock:
+            return bool(self.pending or self.active)
+
+    def add(self, urls):
+        with self.lock:
+            for url in urls:
+                self.pending.append(("", url))
+            self._pump()
+
+    def save(self, items, folder, mode, workers, naming, grouping):
+        with self.lock:
+            self.limit = min(3, max(1, int(workers)))
+            for item in items:
+                key = item["id"]
+                if key in self.keys:
+                    continue
+                if not engine.VIDEO.fullmatch(key):
+                    raise ValueError("Invalid video ID")
+                self.keys.add(key)
+                self.pending.append((key, (dict(item), folder, mode, naming, grouping)))
+                self.emit("status", key, "queued")
+            self._pump()
+
+    def cancel(self):
+        with self.lock:
+            self.epoch.set()
+            self.epoch = threading.Event()
+            while self.pending:
+                key, _ = self.pending.popleft()
+                if key:
+                    self.keys.discard(key)
+                    self.emit("status", key, "stopped")
+            for proc in self.active.values():
+                if proc is not None:
+                    threading.Thread(target=terminate, args=(proc,), daemon=True).start()
+
+    def _pump(self):
+        while self.pending and len(self.active) < self.limit:
+            key, task = self.pending.popleft()
+            token = object()
+            self.active[token] = None
+            threading.Thread(target=self._run, args=(token, self.epoch, key, task), daemon=True).start()
+
+    def _run(self, token, stop, key, task):
+        result = "failed"
+        try:
+            if key:
+                self.emit("status", key, "running")
+                item, folder, mode, naming, grouping = task
+                dest = destination(folder, item, grouping)
+                dest.mkdir(parents=True, exist_ok=True)
+                if complete(dest, key, mode):
+                    result = "exists"
+                    return
+                required = 0 if mode == "자막" else number(item.get("size"))
+                if shutil.disk_usage(dest).free < required + 16 * 1024**2:
+                    raise OSError("Insufficient disk space")
+                args = command(key, dest, mode, naming)
+            else:
+                args = engine.listing(task)
+            with self.lock:
+                if stop.is_set():
+                    return
+                proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        encoding="utf-8", errors="replace",
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                self.active[token] = proc
+            last = ""
+            with proc:
+                for raw in proc.stdout:
+                    if stop.is_set():
+                        continue
+                    line = raw.strip()
+                    if not key and line.startswith("{"):
+                        row = metadata(json.loads(line))
+                        if row:
+                            self.emit("item", row["id"], row)
+                    elif key and line.startswith("[download]") and "%" in line:
+                        self.emit("progress", key, line[10:].strip()[:150])
+                    elif line:
+                        last = line[:400]
+                if proc.wait():
+                    raise RuntimeError(last or f"yt-dlp error {proc.returncode}")
+            if key and not complete(dest, key, mode):
+                if mode == "자막":
+                    result = "nosubs"
+                    return
+                raise OSError("Output file missing or empty")
+            result = "done"
+        except Exception as exc:
+            if not stop.is_set():
+                self.emit("error", key, str(exc))
+        finally:
+            with self.lock:
+                del self.active[token]
+                if key:
+                    self.keys.discard(key)
+                    self.emit("status", key, "stopped" if stop.is_set() else result)
+                self._pump()

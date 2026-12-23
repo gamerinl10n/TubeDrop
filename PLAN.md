@@ -14,3 +14,12 @@ Review: a subtitle request can succeed without creating a file. Check SRT presen
 Keep GitHub release downloads in portable.py. The UI requests permission and serializes setup with the queue. Preserve existing files and validate downloads before extraction. Verify digest rejection, repair, startup, actual upstream retrieval and four version commands on the Windows runner. Publish only the app, README and license in the test artifact. No external media request during CI.
 
 Run 51367651349 exposed Windows console encoding failures in Korean progress reporting. Capture progress in tests and use UTF-8 for runner logs.
+
+## 1.0 release
+
+- [x] Trace the existing portable Windows PR and verify its base and head.
+- [x] Split queue, desktop and packaging. Workers report events without accessing widgets.
+- [x] Serialize settings writes and helper replacement. Limit transfers to three.
+- [x] Bundle a single Windows app and publish only a tested artifact whose PR tree matches master.
+
+Windows QA commands and the build recipe live in windows.yml. Verify unavailable output, cancellation, deduplication and recovery, loopback video and audio, packaged window startup and resizing. Live YouTube delivery is not a release test. The publish job compares both trees before promoting the ZIP, then downloads and hashes the published asset.

@@ -81,3 +81,51 @@ def install(root, report):
                 os.rename(stage / name, root / name)
             if not (root / name).is_file():
                 raise FileExistsError(root / name)
+
+
+VERSION = "1.0.0"
+
+
+def check_app():
+    with _open("https://api.github.com/repos/gamerinl10n/TubeDrop/releases/latest") as response:
+        tag = json.load(response)["tag_name"]
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        return ""
+    return tag if tuple(map(int, tag[1:].split("."))) > tuple(map(int, VERSION.split("."))) else ""
+
+
+def _digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").digest()
+
+
+def update(root, report):
+    """Compare against clean upstream builds, restoring replaced tools on error."""
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        stage = Path(tmp)
+        install(stage, report)
+        changes = []
+        for _, _, names in TOOLS:
+            for name in names:
+                current = root / name
+                if current.is_symlink():
+                    raise ValueError(f"{name} 링크는 교체할 수 없습니다.")
+                if current.exists() and _digest(current) == _digest(stage / name):
+                    continue
+                backup = stage / (name + ".old") if current.exists() else None
+                if backup:
+                    shutil.copyfile(current, backup)
+                changes.append((current, backup))
+        report(f"검증 완료 · 교체할 파일 {len(changes)}개")
+        applied = []
+        try:
+            for current, backup in changes:
+                os.replace(stage / current.name, current)
+                applied.append((current, backup))
+        except OSError:
+            for current, backup in reversed(applied):
+                if backup:
+                    os.replace(backup, current)
+                else:
+                    current.unlink(missing_ok=True)
+            raise
