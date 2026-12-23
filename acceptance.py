@@ -91,5 +91,42 @@ for language in ui.LANG:
     ui.root.update_idletasks()
     assert ui.hint.winfo_ismapped()
     assert ui.hint.winfo_reqwidth() < ui.tree.winfo_width()
+import io,base64
+from PIL import ImageGrab
+def capture(tag):
+    r=ui.root
+    r.update()
+    x,y=r.winfo_rootx(),r.winfo_rooty()
+    img=ImageGrab.grab((x,y,x+r.winfo_width(),y+r.winfo_height()))
+    img.thumbnail((920,660))
+    buf=io.BytesIO()
+    img.convert("RGB").save(buf,"JPEG",quality=74)
+    data=base64.b64encode(buf.getvalue()).decode()
+    for i in range(0,len(data),3000):
+        print(f"FRAME{tag}:",data[i:i+3000])
+    def audit(w):
+        for c in w.winfo_children():
+            if c.winfo_class() in ("Button","TCombobox"):
+                if not c.winfo_ismapped() or c.winfo_height()<c.winfo_reqheight()-3 or c.winfo_width()<c.winfo_reqwidth()-3:
+                    print("CLIPPED",tag,c,c.winfo_width(),c.winfo_height(),c.cget("text") if c.winfo_class()=="Button" else "")
+            audit(c)
+    audit(r)
+ui.lookup_errors.clear()
+ui.note.set("")
+ui.prefs.update(lang="한국어",dark=False)
+ui.build()
+capture("A")
+ui.prefs.update(lang="English",dark=True)
+ui.root.geometry("1120x668+0+0")
+ui.note.set("")
+ui.build(link)
+for i,title in enumerate(["Localizing games for global players","Building immersive worlds","Designing a soundscape","Art direction and lighting"]):
+    key = f"abcdefghij{i}"
+    ui.records[key]=dict(id=key,title=title,channel="Demo",duration=1830+i*120,date="20260617",size=320000000,status="idle")
+    ui.pictures[key]=ui.icon("logo","#3454ff",32)
+    if i%2==0:
+        ui.selected.add(key)
+ui.draw()
+capture("B")
 ui.root.destroy()
 print("PASS: lookup failure count, retained URL and localized empty state")
