@@ -70,3 +70,29 @@ class QueueTest(unittest.TestCase):
             self.queue.add(["test"])
             self.wait_idle()
         self.assertTrue(any(e[0]=="item" and e[2]["duration"]==10 for e in self.events))
+
+    def test_verification_pauses_and_resume_keeps_pending(self):
+        self.assertTrue(jobs.verification_required("Sign in to confirm you’re not a bot"))
+        self.assertFalse(jobs.verification_required("video unavailable"))
+        blocked = [sys.executable, "-c", "import sys; sys.exit('Sign in to confirm')"]
+        ok = [sys.executable, "-c", "print('ok')"]
+        with patch("engine.listing", side_effect=[blocked,ok]) as launch:
+            self.queue.add(["first","next"])
+            self.wait_idle()
+            self.assertTrue(self.queue.paused)
+            self.assertEqual(launch.call_count,1)
+            self.assertIn(("verify","","first"),self.events)
+            self.queue.resume()
+            self.wait_idle()
+            self.assertEqual(launch.call_count,2)
+
+    def test_verification_during_save(self):
+        blocked = [sys.executable, "-c", "import sys; sys.exit('Sign in to confirm')"]
+        with patch("jobs.command",return_value=blocked):
+            self.save([self.item,{"id":"12345678901"}])
+            self.wait_idle()
+            self.assertTrue(self.queue.paused)
+            self.assertIn(("verify",self.key,"https://www.youtube.com/watch?v="+self.key),self.events)
+            self.queue.cancel()
+            self.assertFalse(self.queue.paused)
+            self.assertIn(("status","12345678901","stopped"),self.events)

@@ -47,3 +47,7 @@ python TubeDrop.py
 [Windows 빌드](.github/workflows/windows.yml)는 EXE의 선택·필터·언어 전환과 창 크기 변경을 검사합니다. 통합 검사는 직접 생성한 미디어를 로컬 HTTP 서버로 제공합니다. 외부 YouTube 서비스의 현재 가용성까지 보장하지 않습니다.
 
 앱 소스는 MIT 라이선스입니다. 앱에서 별도로 받는 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Deno](https://github.com/denoland/deno), [FFmpeg Windows 빌드](https://github.com/GyanD/codexffmpeg)는 각 배포처의 라이선스를 따릅니다.
+
+## YouTube 본인 확인
+
+YouTube가 본인 확인을 요구하면 새 조회·저장 작업을 일시 정지합니다. 진행 중인 다른 작업은 끝날 수 있습니다. **본인 확인 → YouTube에서 열기**로 해당 링크를 확인하세요. 브라우저의 로그인 정보는 앱으로 전달되지 않으므로 같은 요청이 계속될 수 있습니다. 다시 시도하면 실패한 항목과 대기 중인 작업을 처리합니다. 중지를 누르면 남은 예약을 취소합니다. 계정 정보나 쿠키를 이슈에 올리지 마세요.

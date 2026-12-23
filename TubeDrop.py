@@ -260,6 +260,7 @@ def mark_started():
 
 def verification_dialog():
     if work.busy() or setup or not blocked:
+        alert("실행 중인 작업이 끝나면 다시 시도하세요.|Wait for active jobs to finish.|请等待正在运行的任务结束。")
         return
     win = tk.Toplevel(root)
     win.title("YouTube")
@@ -297,7 +298,7 @@ def cancel_all():
 
 
 def act(action):
-    if work.paused:
+    if work.paused or blocked:
         verification_dialog()
         return
     if setup or closing:
@@ -444,7 +445,7 @@ def poll():
 
 def close():
     global closing
-    if work.busy() or setup:
+    if work.busy() or work.paused or setup:
         if not messagebox.askokcancel("TubeDrop", tr("현재 다운로드를 멈추고 종료할까요? 도구 준비는 완료 후 종료됩니다.|Stop downloads and exit after setup?|停止下载并在工具准备完毕后退出？")):
             return
         work.cancel()
