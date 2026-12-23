@@ -12,3 +12,5 @@ Review: a subtitle request can succeed without creating a file. Check SRT presen
 ## 0.2
 
 Keep GitHub release downloads in portable.py. The UI requests permission and serializes setup with the queue. Preserve existing files and validate downloads before extraction. Verify digest rejection, repair, startup, actual upstream retrieval and four version commands on the Windows runner. Publish only the app, README and license in the test artifact. No external media request during CI.
+
+Run 51367651349 exposed Windows console encoding failures in Korean progress reporting. Capture progress in tests and use UTF-8 for runner logs.
