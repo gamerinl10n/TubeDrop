@@ -1,3 +1,49 @@
 # TubeDrop
 
-Windows용 개인 YouTube 다운로드 도구. 다운로드 권한이 있는 콘텐츠에 사용하세요.
+**Windows x64 · 한국어 / English / 简体中文**
+
+[최신 버전 받기](https://github.com/gamerinl10n/TubeDrop/releases/latest) · [변경 기록](CHANGELOG.md) · [문제 신고](https://github.com/gamerinl10n/TubeDrop/issues)
+
+YouTube 영상과 재생목록, 채널의 일반 동영상 탭을 한 목록에서 관리하는 Windows 데스크톱 앱입니다. 본인에게 다운로드 권한이 있는 자료에만 사용하고 서비스 약관을 준수하세요.
+
+## 시작하기
+
+1. Releases에서 TubeDrop-1.0.0-Windows-x64.zip을 받아 쓰기 가능한 빈 폴더에 압축을 풀고 TubeDrop.exe를 실행합니다. 소스 코드 ZIP과 구분하세요.
+2. **도구 준비**를 누릅니다. 동의하면 GitHub에서 yt-dlp, Deno, FFmpeg와 ffprobe를 앱 폴더에 받습니다. 설치 관리자나 관리자 권한은 필요하지 않습니다. 첫 준비에는 인터넷이 필요합니다.
+3. 링크를 한 줄에 하나씩 입력하거나 텍스트로 끌어 놓고 **목록 추가**를 누릅니다. 전체 재생목록에는 /playlist?list= 주소를 사용합니다. watch 주소는 한 편만 가져옵니다.
+4. 제목·채널, 최소 길이(분), 시작일(YYYYMMDD)로 필터링합니다. **표시 항목 선택**은 선택을 현재 결과로 교체합니다. 행을 클릭해 직접 고를 수도 있습니다.
+5. 형식, 동시 작업 수(1~3), 파일명과 분류 방식, 폴더를 확인하고 **선택 항목 저장**을 누릅니다. 진행 중 링크를 더 추가하거나 실패한 영상만 재시도할 수 있습니다.
+
+**English** — Unzip the Windows package in a writable folder, run TubeDrop.exe, choose English and select Get tools. Paste one authorized YouTube URL per line, add links, select rows and choose Save selected.
+
+**简体中文** — 将 Windows 压缩包解压到可写的空文件夹，运行 TubeDrop.exe，选择简体中文并点击“获取工具”。每行粘贴一个获授权的 YouTube 链接，添加列表，勾选后点击“下载所选”。
+
+## 저장 방식
+
+- MP4는 최고 화질 또는 720p·1080p 상한을 선택합니다. MP3 또는 한국어·영어 자막(SRT)만 받을 수도 있습니다. 자동 자막은 원본에서 제공하는 경우에만 가능합니다.
+- 같은 폴더에 영상 ID와 형식이 일치하는 0바이트 초과 결과가 있으면 건너뜁니다. 파일을 옮기거나 지운 뒤 다시 저장할 수 있습니다. 채널을 다시 조회해 전체 선택하면 기존 결과를 건너뜁니다.
+- 목록에 게시일이 없으면 날짜 필터에서 제외되고 연도별 분류 시 Unknown 폴더로 들어갑니다. 크기 정보가 없으면 초당 250,000바이트로 추정합니다. 음원·자막 및 병합 임시 공간과 실제 크기는 다를 수 있습니다.
+- 중지된 항목은 다음 실행에서 직접 다시 선택해 저장합니다. 자동으로 다운로드를 재개하지 않습니다. 부분 파일이 남을 수 있습니다.
+
+## 개인정보와 문제 해결
+
+- 목록·선택·설정은 %LOCALAPPDATA%\\TubeDrop\\queue.json에 저장합니다. 목록 비우기는 다운로드한 파일을 지우지 않습니다. 모든 설정을 초기화하려면 앱 종료 후 queue.json을 지웁니다.
+- 링크 조회와 저장은 YouTube, 썸네일은 ytimg.com에 연결합니다. 도구 준비와 업데이트는 GitHub와 해당 파일 서버를 사용합니다. 계정 쿠키를 가져오거나 별도 분석 서버로 사용 기록을 보내지 않습니다.
+- 도구 준비는 기존 파일을 보존합니다. **도구 업데이트**는 최신 배포 파일을 새로 받아 SHA-256을 확인하고 기존 파일과 다른 항목을 교체합니다. **앱 업데이트 확인**은 새 버전이 있을 때 릴리스 페이지를 안내합니다.
+- 서명되지 않은 Windows 앱입니다. 회사 기기에서는 조직 정책에 따라 사용하세요. 허용되지 않은 경우 보안 설정을 변경하지 마세요.
+- 오류 신고 시 개인 경로, 비공개 링크 및 계정 정보를 제거하고 앱 버전과 재현 순서를 적어 주세요.
+
+## 개발과 검증
+
+Python 3.12와 Tk가 필요합니다. Windows에서 아래 명령을 실행합니다.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m unittest -v
+python brand.py
+python TubeDrop.py
+```
+
+[Windows 빌드](.github/workflows/windows.yml)는 EXE의 선택·필터·언어 전환과 창 크기 변경을 검사합니다. 통합 검사는 직접 생성한 미디어를 로컬 HTTP 서버로 제공합니다. 외부 YouTube 서비스의 현재 가용성까지 보장하지 않습니다.
+
+앱 소스는 MIT 라이선스입니다. 앱에서 별도로 받는 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Deno](https://github.com/denoland/deno), [FFmpeg Windows 빌드](https://github.com/GyanD/codexffmpeg)는 각 배포처의 라이선스를 따릅니다.
