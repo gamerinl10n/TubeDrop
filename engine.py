@@ -70,5 +70,9 @@ def download(video_id, folder, mode):
                  "--sub-langs", "ko.*,en.*", "--convert-subs", "srt"]
     else:
         cap = "" if tag == "best" else "[height<=" + tag[:-1] + "]"
-        args += ["-t", "mp4", "-f", f"bv*{cap}+ba/b{cap}"]
+        selector = f"bv*{cap}+ba/b{cap}"
+        if cap:
+            # Direct MP4 sources can omit height until the media is opened.
+            selector += f"/b[height<=?{tag[:-1]}]"
+        args += ["-t", "mp4", "-f", selector]
     return args + ["--", BASE + "/watch?v=" + video_id]
