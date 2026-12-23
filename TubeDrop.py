@@ -1,5 +1,4 @@
 import json
-import os
 import queue
 import subprocess
 import threading
@@ -82,6 +81,10 @@ def start(save):
         items = [i for i in table.get_children() if i in checked] if save else parse_urls(entry.get("1.0","end"))
         if not items:
             raise ValueError("저장할 영상을 선택해 주세요.")
+        needed = ["yt-dlp.exe", "deno.exe", "ffmpeg.exe", "ffprobe.exe"]
+        missing = [name for name in needed if not (ROOT / name).is_file()]
+        if missing:
+            raise ValueError("앱 폴더에 다음 파일이 필요합니다.\n" + ", ".join(missing))
         folder = Path(dest.get())
         if save:
             folder.mkdir(parents=True, exist_ok=True)
@@ -238,5 +241,10 @@ controls = [load, save, browse, fmt, all_btn, none_btn]
 poll()
 if "--smoke" in sys.argv:
     events.put(("add","abcdefghijk","테스트"))
-    root.after(400, root.destroy)
+    def smoke():
+        select(["abcdefghijk"], True)
+        if "abcdefghijk" not in checked or table.set("abcdefghijk","pick") != "☑":
+            raise RuntimeError("Selection failed")
+        root.destroy()
+    root.after(400, smoke)
 root.mainloop()

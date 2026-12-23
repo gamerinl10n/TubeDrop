@@ -1,0 +1,10 @@
+# Windows preview
+
+- [x] Start from an empty repository. Check for project instructions and open work.
+- [x] Isolate URL and argv creation in engine.py. Keep UI and queue in TubeDrop.py.
+- [x] Run one download at a time. Only the Tk thread changes selection and the window.
+- [x] Keep the UI in one module because the event queue owns all progress updates.
+
+Acceptance: deduplicate inputs, reject unrelated hosts, select before saving, distinguish output formats and archives, and handle missing helpers. Test with python -m unittest -v and TubeDrop.exe --smoke. Check a permitted sample separately before release.
+
+Review: a subtitle request can succeed without creating a file. Check SRT presence and skip archive writes for subtitle requests. Windows login failed locally (1385). No push run appeared for the initial implementation. Use PR verification on Windows. No release approval implied.

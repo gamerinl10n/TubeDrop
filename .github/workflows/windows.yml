@@ -1,8 +1,8 @@
 name: Windows portable
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/windows-portable]
+  pull_request:
+    branches: [master]
     paths: ['*.py', '.github/workflows/windows.yml']
 permissions:
   contents: read
