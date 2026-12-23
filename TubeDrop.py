@@ -64,6 +64,7 @@ work = jobs.Queue(lambda *args: incoming.put(args))
 progress, pictures, errors = {}, {}, []
 session = set()
 lookup_errors = []
+blocked = {}
 thumb_requests = queue.Queue()
 requested = set()
 setup = closing = False
@@ -216,7 +217,7 @@ def choose(all_visible):
 
 
 def clear():
-    if setup or work.busy():
+    if setup or work.busy() or work.paused:
         return
     if messagebox.askyesno("TubeDrop", tr("목록만 비울까요? 파일은 유지됩니다.|Clear the list and keep files?|清空列表并保留文件？")):
         for key in records:
@@ -257,7 +258,48 @@ def mark_started():
     was_busy = True
 
 
+def verification_dialog():
+    if work.busy() or setup or not blocked:
+        return
+    win = tk.Toplevel(root)
+    win.title("YouTube")
+    win.transient(root)
+    win.grab_set()
+    ttk.Label(win, padding=18, wraplength=440, text=tr(
+        "YouTube에서 본인 확인을 요청해 대기열을 멈췄습니다. 브라우저에서 영상을 확인하세요. 로그인 상태는 앱에 전달되지 않으며 재시도가 실패할 수 있습니다."
+        "|YouTube requires verification. Queue paused. Browser sign-in does not transfer to TubeDrop. Retrying may fail."
+        "|YouTube 要求验证身份，队列已暂停。浏览器登录状态不会同步到本应用，重试可能仍会失败。")).pack()
+    def retry():
+        win.destroy()
+        urls = [url for url, key in blocked.items() if not key]
+        keys = [key for key in blocked.values() if key and key in records]
+        blocked.clear()
+        errors.clear()
+        lookup_errors.clear()
+        verify_btn.pack_forget()
+        if urls:
+            work.add(urls)
+        if keys:
+            work.save([records[k] for k in keys], prefs["dest"], prefs["mode"],
+                      int(prefs["workers"]), prefs["naming"], prefs["group"])
+        mark_started()
+        work.resume()
+    for title, fn in [("YouTube에서 열기|Open YouTube|在 YouTube 打开",lambda: webbrowser.open(next(iter(blocked)))),
+                      ("다시 시도 및 계속|Retry and resume|重试并继续",retry),
+                      ("닫기|Close|关闭",win.destroy)]:
+        ttk.Button(win,text=tr(title),command=fn).pack(side="left",padx=8,pady=10)
+
+
+def cancel_all():
+    work.cancel()
+    blocked.clear()
+    verify_btn.pack_forget()
+
+
 def act(action):
+    if work.paused:
+        verification_dialog()
+        return
     if setup or closing:
         return
     try:
@@ -348,6 +390,9 @@ def poll():
             records[key]["status"] = value
             changed()
             refresh = True
+        elif kind == "verify":
+            blocked[value] = key
+            verify_btn.pack(side="right",padx=3)
         elif kind == "progress":
             progress[key] = str(value)
             note.set(str(value))
@@ -382,7 +427,9 @@ def poll():
     if was_busy and not busy and not closing:
         root.bell()
         failed = sum(records[k].get("status") == "failed" for k in session if k in records)
-        if lookup_errors:
+        if blocked:
+            note.set(tr("YouTube 본인 확인 필요 · 대기열 일시 정지|Verification required · Queue paused|需要验证身份 · 队列已暂停"))
+        elif lookup_errors:
             note.set(tr("조회 실패|Lookup failures|加载失败") + f" {len(lookup_errors)}  ·  " + lookup_message())
         else:
             note.set(tr("처리 종료 · 저장 실패|Finished · Save failures|任务结束 · 保存失败") + f" {failed}")
@@ -462,7 +509,7 @@ def icon(name, color, size=18):
 
 
 def build(saved=""):
-    global entry, tree, bar, dest, hint, headline, explanation
+    global verify_btn, entry, tree, bar, dest, hint, headline, explanation
     for widget in root.winfo_children():
         widget.destroy()
     dark = prefs["dark"]
@@ -558,6 +605,9 @@ def build(saved=""):
     footer.pack_configure(side="bottom", pady=(6,0))
     button(footer,"오류 보기|Errors|查看错误",lambda:messagebox.showinfo("TubeDrop",
            "\n".join(errors[-5:]) or tr("오류 없음|No errors|暂无错误")),side="right")
+    verify_btn = button(footer,"본인 확인|Verify|身份验证",verification_dialog,go=True,side="right")
+    if not blocked:
+        verify_btn.pack_forget()
     tk.Label(footer,textvariable=note,bg=bg,fg=muted,font=font,width=1,anchor="w").pack(fill="x",expand=True,side="left")
     body = row(panel, expand=True, color=bg)
     body.pack_configure(pady=(12,0))
@@ -587,7 +637,7 @@ def build(saved=""):
     button(row(actions),"선택 항목 저장|Save selected|下载所选",lambda:act("save"),"download",True,wide=True)
     manage=row(actions,3)
     button(manage,"실패 재시도|Retry failed|重试失败项",lambda:act("retry"),"retry")
-    button(manage,"중지|Stop|停止",work.cancel,"stop",side="right")
+    button(manage,"중지|Stop|停止",cancel_all,"stop",side="right")
     line=row(actions)
     tk.Label(line,textvariable=total,bg=card,fg=muted,font=font).pack(side="right")
     bar=ttk.Progressbar(line,length=70)

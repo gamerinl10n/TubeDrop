@@ -106,7 +106,7 @@ def capture(tag):
         print(f"FRAME{tag}:",data[i:i+3000])
     def audit(w):
         for c in w.winfo_children():
-            if c.winfo_class() in ("Button","TCombobox"):
+            if c is not ui.verify_btn and c.winfo_class() in ("Button","TCombobox"):
                 if not c.winfo_ismapped() or c.winfo_height()<c.winfo_reqheight()-3 or c.winfo_width()<c.winfo_reqwidth()-3:
                     raise AssertionError((tag,c,c.winfo_width(),c.winfo_height()))
             audit(c)
@@ -131,3 +131,32 @@ ui.draw()
 capture("B")
 ui.root.destroy()
 print("PASS: lookup failure count, retained URL and localized empty state")
+
+# One explicit Windows integration probe, no browser identity or stored credentials.
+events.clear()
+live = jobs.Queue(lambda *e: events.append(e))
+def wait_live():
+    deadline = time.monotonic()+240
+    while live.busy() and time.monotonic() < deadline:
+        time.sleep(.2)
+    if live.busy():
+        live.cancel()
+        raise TimeoutError()
+    if live.paused:
+        assert any(e[0]=="verify" for e in events)
+        print("LIVE: verification requested; queue paused")
+        raise RuntimeError("YouTube verification required")
+    for e in events:
+        if e[0]=="error":
+            raise RuntimeError(e[2][:160])
+with tempfile.TemporaryDirectory() as tmp:
+    live.add(["https://www.youtube.com/watch?v=xBc7Nnc5tMM"])
+    wait_live()
+    video = next(e[2] for e in events if e[0]=="item" and e[1]=="xBc7Nnc5tMM")
+    live.save([video],tmp,"720p",1,"title","none")
+    wait_live()
+    path = next(Path(tmp).glob("*.mp4"))
+    print("LIVE:",path.name,path.stat().st_size)
+    subprocess.run([tools/"ffprobe.exe","-v","error","-show_entries","stream=codec_name,width,height,duration",path],check=True)
+    subprocess.run([tools/"ffmpeg.exe","-v","error","-xerror","-i",path,"-map","0:v:0","-map","0:a:0","-f","null","-"],check=True)
+    print("LIVE: decoded audio and video")
