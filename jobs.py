@@ -87,6 +87,11 @@ def terminate(proc):
         proc.kill()
 
 
+def verification_required(message):
+    text = str(message).casefold().replace("’", "'")
+    return "sign in to confirm" in text or "not a bot" in text
+
+
 class Queue:
     def __init__(self, emit):
         self.emit = emit
@@ -95,11 +100,12 @@ class Queue:
         self.active = {}
         self.keys = set()
         self.limit = 1
+        self.paused = False
         self.epoch = threading.Event()
 
     def busy(self):
         with self.lock:
-            return bool(self.pending or self.active)
+            return bool(self.active or (self.pending and not self.paused))
 
     def add(self, urls):
         with self.lock:
@@ -123,6 +129,7 @@ class Queue:
 
     def cancel(self):
         with self.lock:
+            self.paused = False
             self.epoch.set()
             self.epoch = threading.Event()
             while self.pending:
@@ -134,7 +141,14 @@ class Queue:
                 if proc is not None:
                     threading.Thread(target=terminate, args=(proc,), daemon=True).start()
 
+    def resume(self):
+        with self.lock:
+            self.paused = False
+            self._pump()
+
     def _pump(self):
+        if self.paused:
+            return
         while self.pending and len(self.active) < self.limit:
             key, task = self.pending.popleft()
             token = object()
@@ -189,7 +203,12 @@ class Queue:
             result = "done"
         except Exception as exc:
             if not stop.is_set():
-                self.emit("error", key, str(exc))
+                with self.lock:
+                    if not stop.is_set():
+                        if verification_required(exc):
+                            self.paused = True
+                            self.emit("verify", key, engine.BASE + "/watch?v=" + key if key else task)
+                        self.emit("error", key, str(exc))
         finally:
             with self.lock:
                 del self.active[token]

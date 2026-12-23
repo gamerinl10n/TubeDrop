@@ -83,7 +83,7 @@ def install(root, report):
                 raise FileExistsError(root / name)
 
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def check_app():
