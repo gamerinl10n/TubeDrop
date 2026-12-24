@@ -23,10 +23,10 @@ jobs:
       - run: python -m unittest -v
       - run: python notices.py
       - run: python brand.py
-      - run: python -m PyInstaller --onefile --windowed --icon icon.ico --add-data "icon.ico;." --collect-all tkinterdnd2 TubeDrop.py
+      - run: python -m PyInstaller --onedir --windowed --icon icon.ico --exclude-module tkinter TubeDrop.py
       - name: Test selection in packaged app
         run: |
-          $app = Start-Process dist/TubeDrop.exe -ArgumentList '--smoke' -PassThru
+          $app = Start-Process dist/TubeDrop/TubeDrop.exe -ArgumentList '--smoke' -PassThru
           if (!$app.WaitForExit(45000) -or $app.ExitCode -ne 0) { throw "Selection smoke test failed" }
       - name: Check upstream downloads and portable tool discovery
         run: |
@@ -39,6 +39,13 @@ jobs:
           }
       - name: Exercise real queue against generated media
         run: python acceptance.py
+      - name: Qt desktop at three scales
+        run: |
+          foreach ($scale in '1','1.25','1.5') {
+            $env:QT_SCALE_FACTOR = $scale
+            python qt_check.py
+            if ($LASTEXITCODE) { throw "Qt scale failed $scale" }
+          }
       - name: Launch resize and close packaged Windows app
         run: ./acceptance.ps1
       - name: Build and test extracted Full and Lite packages

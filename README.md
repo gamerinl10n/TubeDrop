@@ -1,5 +1,7 @@
 # TubeDrop
 
+Qt 시험판에서는 ZIP을 모두 풀고 _internal 폴더를 실행 파일과 같은 위치에 유지하세요. Qt 라이브러리와 라이선스 안내는 NOTICES.txt에 포함됩니다. 아래 1.3.0 링크는 현재 정식판입니다.
+
 **Windows x64 · 한국어 / English / 简体中文**
 
 [최신 버전 받기](https://github.com/gamerinl10n/TubeDrop/releases/latest) · [변경 기록](CHANGELOG.md) · [문제 신고](https://github.com/gamerinl10n/TubeDrop/issues)
@@ -36,7 +38,7 @@ YouTube 영상과 재생목록, 채널의 일반 동영상 탭을 한 목록에�
 
 ## 개발과 검증
 
-Python 3.12와 Tk가 필요합니다. Windows에서 아래 명령을 실행합니다.
+Python 3.12와 PySide6 Essentials가 필요합니다. Windows에서 아래 명령을 실행합니다.
 
 ```powershell
 python -m pip install -r requirements.txt

@@ -1,0 +1,73 @@
+"""Run in a fresh process per display scale. No user state or live video requests."""
+import base64
+import os
+from pathlib import Path
+from unittest.mock import patch
+from PySide6.QtCore import QBuffer, QIODevice, Qt
+from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtTest import QTest
+import engine
+from TubeDrop import Window, LANG
+
+app=QApplication([])
+app.setStyle("Fusion")
+w=Window(smoke=True)
+w.resize(1020,660)
+w.show()
+c=w.c
+engine.ROOT=Path("dist").resolve()
+link="https://youtu.be/abcdefghijk"
+w.links.setPlainText(link)
+with patch.object(c.work,"add") as add:
+    w.act("load")
+    add.assert_called_once()
+c.incoming.put(("error","","Sign in to confirm you’re not a bot"))
+c.poll()
+app.processEvents()
+assert "본인 확인" in w.empty.text() and w.links.toPlainText()==link
+c.lookup_errors.clear()
+c.note=""
+for i in range(560):
+    key=f"{i:011d}"
+    c.records[key]=dict(id=key,title=["현지화 품질을 높이는 번역 검수 과정","Designing a soundscape","게임 개발자의 AI 활용 사례","Building immersive worlds"][i%4],
+                        channel="TubeDrop Studio",date="20261224",duration=10511+i,status="idle")
+key="00000000000"
+c.records[key]["status"]="running"
+c.session.add(key)
+c.incoming.put(("progress",key,"TD|v|1050|10000|0|200|42|0"))
+c.poll()
+w.draw()
+QTest.qWait(240)
+assert w.table.rowCount()==560 and w.table.item(0,2).text()=="2:55:11"
+assert w.bar.value()==105
+QTest.mouseClick(w.table.viewport(),Qt.LeftButton,Qt.NoModifier,w.table.visualItemRect(w.table.item(0,1)).center())
+assert key in c.selected
+w.query.setText("soundscape")
+assert len(w.keys)==140
+w.query.clear()
+scale=float(os.environ["QT_SCALE_FACTOR"])
+for lang in LANG:
+    w.p.update(lang=lang,dark=lang=="English")
+    w.build()
+    assert w.links.toPlainText()==link
+    QTest.qWait(200)
+    assert w.table.rowCount()==560
+    assert w.table.columnWidth(1)>100
+    for button in w.findChildren(QPushButton):
+        if button.isVisible():
+            assert button.width()>=button.minimumSizeHint().width()-1,button.text()
+    if (scale==1.25 and lang=="한국어") or (scale==1.5 and lang=="English"):
+        pix=w.grab()
+        assert pix.width()>=w.width()*scale-1
+        buf=QBuffer()
+        buf.open(QIODevice.WriteOnly)
+        pix.scaledToWidth(1000,Qt.SmoothTransformation).save(buf,"JPG",79)
+        data=base64.b64encode(bytes(buf.data())).decode()
+        tag="A" if lang=="한국어" else "B"
+        for i in range(0,len(data),3000):
+            print(f"FRAME{tag}:",data[i:i+3000])
+w.resize(850,540)
+app.processEvents()
+assert w.table.viewport().width()>320
+w.close()
+print("PASS: Qt",scale,"560 items, localized error, filters, check, progress, resize")
