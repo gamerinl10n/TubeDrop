@@ -249,7 +249,7 @@ def background(fn, resume=None):
                 fn(ROOT, lambda s: incoming.put(("info", "", s)))
                 incoming.put(("ready", "", resume))
         except Exception as exc:
-            incoming.put(("setup_error", "", str(exc)))
+            incoming.put(("setup_error", "", portable.tool_error(exc, prefs["lang"])))
     threading.Thread(target=worker, daemon=True).start()
 
 
@@ -408,7 +408,9 @@ def poll():
                 setup = False
             if kind == "error" and not key:
                 lookup_errors.append(str(value))
-            errors.append(str(key) + " " + str(value))
+            detail = (str(key) + " " + str(value)).strip()
+            if not errors or errors[-1] != detail:
+                errors.append(detail)
             note.set(errors[-1])
         elif kind == "ready":
             setup = False

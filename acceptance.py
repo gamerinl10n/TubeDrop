@@ -76,8 +76,12 @@ for timer in ui.root.tk.call("after", "info"):
 ui.root.geometry("940x620+0+0")
 link = "https://youtu.be/abcdefghijk"
 ui.entry.insert("1.0", link)
-with patch.object(ui.portable, "missing", return_value=[]), patch.object(ui.work, "add"):
+ui.ROOT = tools
+assert not ui.portable.missing(tools)
+with patch.object(ui.portable, "_open", side_effect=AssertionError), patch.object(ui.work, "add") as add:
     ui.act("load")
+    add.assert_called_once()
+    print("PASS: Full dispatch without GitHub API")
 ui.incoming.put(("error", "", "Sign in to confirm you’re not a bot"))
 ui.poll()
 ui.root.update_idletasks()
