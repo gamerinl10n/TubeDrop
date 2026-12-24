@@ -69,5 +69,30 @@ for lang in LANG:
 w.resize(850,540)
 app.processEvents()
 assert w.table.viewport().width()>320
+assert w.dest.isVisible() and w.dest.visibleRegion().boundingRect().height()==w.dest.height()
+for i in range(560,5000):
+    item=f"{i:011d}"
+    c.records[item]=dict(id=item,title=f"Clip {i}")
+w.draw()
+w.table.scrollToBottom()
+QTest.qWait(100)
+assert w.table.item(4999,1).text()=="Clip 4999" and len(w.cache)<60
+w.query.setText("Clip 4999")
+assert len(w.keys)==1 and w.table.item(0,1).text()=="Clip 4999"
+w.toggle(0)
+assert item in c.selected
+from unittest.mock import Mock
+reply=Mock()
+reply.readAll.return_value=b""
+w.pending=1
+w.requested.add(item)
+w.loaded(item,reply)
+with patch.object(w.net,"get") as get:
+    w.request_images()
+    get.assert_not_called()
+    with patch("TubeDrop.monotonic",return_value=w.failures[item][1]+1):
+        w.request_images()
+        get.assert_called_once()
+print("PASS 5000 rows and thumbnail retry")
 w.close()
 print("PASS: Qt",scale,"560 items, localized error, filters, check, progress, resize")

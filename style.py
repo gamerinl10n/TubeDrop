@@ -86,16 +86,16 @@ def stylesheet(dark: bool) -> str:
     }
     QProgressBar::chunk { background: #416FF3; border-radius: 4px; }
     QScrollBar { background: transparent; border: none; }
-    QScrollBar:vertical { width: 10px; }
+    QScrollBar:vertical { width: 12px; }
     QScrollBar:horizontal { height: 10px; }
     QScrollBar::handle { background: $thumb; border-radius: 4px; }
-    QScrollBar::handle:vertical { min-height: 26px; }
+    QScrollBar::handle:vertical { min-height: 32px; }
     QScrollBar::handle:horizontal { min-width: 26px; }
     QScrollBar::handle:hover { background: $muted; }
     QScrollBar::sub-line, QScrollBar::add-line { width: 0; height: 0; border: none; }
     QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
     QCheckBox { background: transparent; spacing: 7px; font-size: 14px; }
-    QCheckBox::indicator, QTableWidget::indicator { width: 17px; height: 17px; }
+    QCheckBox::indicator, QTableWidget::indicator { width: 19px; height: 19px; }
     QToolTip { background: $card; color: $ink; border: 1px solid $line; padding: 6px; }
     """).substitute(palette)
 

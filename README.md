@@ -1,6 +1,6 @@
 # TubeDrop
 
-Qt 시험판에서는 ZIP을 모두 풀고 _internal 폴더를 실행 파일과 같은 위치에 유지하세요. Qt 라이브러리와 라이선스 안내는 NOTICES.txt에 포함됩니다. 아래 1.3.0 링크는 현재 정식판입니다.
+ZIP을 모두 풀고 `_internal` 폴더를 실행 파일과 같은 위치에 유지하세요. Qt 라이선스 안내는 NOTICES.txt에 포함됩니다.
 
 **Windows x64 · 한국어 / English / 简体中文**
 
@@ -10,10 +10,10 @@ YouTube 영상과 재생목록, 채널의 일반 동영상 탭을 한 목록에�
 
 ## 시작하기
 
-1. Releases에서 TubeDrop-1.3.0-Windows-x64-Full.zip을 받아 쓰기 가능한 빈 폴더에 압축을 풀고 TubeDrop.exe를 실행합니다. 소스 코드 ZIP과 구분하세요.
+1. Releases에서 TubeDrop-1.4.0-Windows-x64-Full.zip을 받아 쓰기 가능한 빈 폴더에 압축을 풀고 TubeDrop.exe를 실행합니다. 소스 코드 ZIP과 구분하세요.
 2. 전체판은 보조 도구가 포함되어 바로 링크를 입력하면 됩니다. 경량판만 **도구 → 도구 준비**를 누르세요. 최초 준비는 고정 배포 주소와 SHA-256을 사용합니다. 최신 버전 확인은 수동 업데이트에서만 실행합니다. [보조 도구 및 소스](HELPERS.md)
 3. 링크를 한 줄에 하나씩 입력하거나 텍스트로 끌어 놓고 **목록 추가**를 누릅니다. 전체 재생목록에는 /playlist?list= 주소를 사용합니다. watch 주소는 한 편만 가져옵니다.
-4. 제목·채널, 최소 길이(분), 시작일(YYYYMMDD)로 필터링합니다. **표시 항목 선택**은 선택을 현재 결과로 교체합니다. 행을 클릭해 직접 고를 수도 있습니다.
+4. 제목·채널, 최소 길이(분), 시작일(YYYYMMDD)로 필터링합니다. **선택**은 선택을 현재 결과로 교체합니다. 행을 클릭해 직접 고를 수도 있습니다.
 5. 형식, 동시 작업 수(1~3), 파일명과 분류 방식, 폴더를 확인하고 **선택 항목 저장**을 누릅니다. 진행 중 링크를 더 추가하거나 실패한 영상만 재시도할 수 있습니다.
 
 **English** — Unzip the Windows package in a writable folder, run TubeDrop.exe, choose English and select Get tools only for Lite. Paste one authorized YouTube URL per line, add links, select rows and choose Save selected.

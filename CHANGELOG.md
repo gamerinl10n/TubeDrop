@@ -1,3 +1,13 @@
+## TubeDrop 1.4.0
+
+[Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.4.0/TubeDrop-1.4.0-Windows-x64-Full.zip)
+
+새 폴더에 압축을 모두 풀고 TubeDrop.exe를 실행하세요. _internal 폴더를 함께 유지하세요.
+
+- Qt로 화면을 교체하고 Windows 화면 배율에 맞춰 글자와 아이콘을 표시합니다.
+- 작은 창에서도 저장 폴더와 진행률을 고정 표시합니다.
+- 긴 목록은 보이는 행 주변만 그립니다. 썸네일은 최대 128개를 보관하며 실패하면 간격을 늘려 재시도합니다.
+
 ## TubeDrop 1.3.0
 
 [Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.3.0/TubeDrop-1.3.0-Windows-x64-Full.zip) · 새 폴더에 모두 풀고 TubeDrop.exe를 실행하세요.
