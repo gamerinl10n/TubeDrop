@@ -1,5 +1,6 @@
 """TubeDrop Qt desktop. All widget and pixmap updates run on the GUI thread."""
 import re
+from time import monotonic
 import sys
 from pathlib import Path
 
@@ -97,6 +98,7 @@ class Window(QMainWindow):
         self.p = self.c.prefs
         self.t = self.c.tr3
         self.images, self.requested = {}, set()
+        self.failures = {}
         self.net = QNetworkAccessManager(self)
         self.pending = 0
         available=self.screen().availableGeometry()
@@ -116,6 +118,8 @@ class Window(QMainWindow):
         for key in self.keys[first:first+16]:
             if self.pending >= 4:
                 break
+            if key in self.images or monotonic() < self.failures.get(key,(0,0))[1]:
+                continue
             if key in self.requested or not re.fullmatch(r"[\w-]{11}",key):
                 continue
             self.requested.add(key)
@@ -127,10 +131,17 @@ class Window(QMainWindow):
 
     def loaded(self,key,reply):
         self.pending -= 1
+        self.requested.discard(key)
         pix = QPixmap()
         if key in self.c.records and pix.loadFromData(reply.readAll()):
-            self.images[key] = pix
+            self.failures.pop(key,None)
+            if len(self.images) >= 128:
+                self.images.pop(next(iter(self.images)))
+            self.images[key] = pix.scaledToWidth(288, Qt.SmoothTransformation)
             self.table.viewport().update()
+        elif key in self.c.records:
+            count = min(4,self.failures.get(key,(0,0))[0]+1)
+            self.failures[key] = (count,monotonic()+(2,8,30,300)[count-1])
         reply.deleteLater()
 
     def act(self,action):
@@ -310,19 +321,20 @@ class Window(QMainWindow):
             f=row(output)
             label(f,name).setFixedWidth(68)
             combo(f,key,values,labels)
-        loc=row(output)
-        label(loc,"저장 위치|Destination|保存位置","metric",1)
+        output.addStretch()
+        loc=row(right)
+        loc.addStretch()
         button(loc,"열기|Open|打开",self.open_folder)
         self.dest=QLineEdit()
         self.dest.setReadOnly(True)
-        output.addWidget(self.dest)
-        button(output,"폴더 변경|Choose folder|选择目录",self.folder,"folder")
-        output.addStretch()
+        right.addWidget(self.dest)
+        right.setSpacing(5)
+        button(loc,"폴더 변경|Choose folder|选择目录",self.folder)
         self.progress=label(right,"","metric")
         self.bar=QProgressBar()
         self.bar.setRange(0,1000)
         self.bar.setTextVisible(False)
-        self.bar.setFixedHeight(8)
+        self.bar.setFixedHeight(10)
         self.animate=QPropertyAnimation(self.bar,b"value",self.bar)
         self.animate.setDuration(140)
         self.animate.setEasingCurve(QEasingCurve.OutCubic)
@@ -339,13 +351,15 @@ class Window(QMainWindow):
         button(footer,"오류 보기|Errors|查看错误",lambda:QMessageBox.information(self,"TubeDrop","\n".join(self.c.errors[-5:]) or t("오류 없음|No errors|暂无错误")))
         self.keys=[]
         self.cache={}
+        table.verticalScrollBar().valueChanged.connect(self.render_rows)
+        table.verticalScrollBar().rangeChanged.connect(self.render_rows, Qt.QueuedConnection)
         self.draw()
 
     def clear_list(self):
         self.c.clear()
         if not self.c.records:
             self.images.clear()
-            self.requested.clear()
+            self.failures.clear()
 
     def choose(self,visible):
         self.c.selected.clear()
@@ -363,23 +377,21 @@ class Window(QMainWindow):
         if item.column()==0 and (item.checkState()==Qt.Checked)!=(self.keys[item.row()] in self.c.selected):
             self.toggle(item.row())
 
-    def draw(self,*args):
+    def render_rows(self):
         c,t=self.c,self.t
-        query=self.query.text().strip().casefold()
-        minutes=self.minutes.text()
-        minimum=int(minutes)*60 if re.fullmatch("[0-9]{1,6}",minutes) else 0
-        date=self.date.text().replace("-","").strip()
-        keys=[k for k,r in c.records.items() if query in ((r.get("title") or k)+" "+(r.get("channel") or "")).casefold()
-              and (r.get("date") or "")>=date and (r.get("duration") or 0)>=minimum]
-        c.visible=set(keys)
         table=self.table
         table.blockSignals(True)
         table.setUpdatesEnabled(False)
         try:
-            if keys!=self.keys:
-                table.setRowCount(len(keys))
-                self.keys=keys
-            for i,k in enumerate(keys):
+            first = max(0,table.rowAt(0))
+            rows = range(max(0,first-5),min(len(self.keys),first+table.viewport().height()//64+12))
+            for i in self.cache.keys()-set(rows):
+                self.cache.pop(i)
+                if i < table.rowCount():
+                    for j in range(5):
+                        table.takeItem(i,j)
+            for i in rows:
+                k=self.keys[i]
                 r=c.records[k]
                 length=r.get("duration") or 0
                 d=r.get("date") or ""
@@ -409,6 +421,21 @@ class Window(QMainWindow):
         finally:
             table.setUpdatesEnabled(True)
             table.blockSignals(False)
+
+    def draw(self,*args):
+        c,t=self.c,self.t
+        query=self.query.text().strip().casefold()
+        minutes=self.minutes.text()
+        minimum=int(minutes)*60 if re.fullmatch("[0-9]{1,6}",minutes) else 0
+        date=self.date.text().replace("-","").strip()
+        keys=[k for k,r in c.records.items() if query in ((r.get("title") or k)+" "+(r.get("channel") or "")).casefold()
+              and (r.get("date") or "")>=date and (r.get("duration") or 0)>=minimum]
+        c.visible=set(keys)
+        table=self.table
+        if keys!=self.keys:
+            self.keys=keys
+            table.setRowCount(len(keys))
+        self.render_rows()
         table.setVisible(bool(keys))
         self.empty.setVisible(not keys)
         if not keys:
@@ -439,6 +466,7 @@ class Window(QMainWindow):
             self.animate.start()
         if self.dest.text()!=self.p["dest"]:
             self.dest.setText(self.p["dest"])
+            self.dest.setCursorPosition(len(self.p["dest"]))
         self.dest.setToolTip(self.p["dest"])
         self.verify.setVisible(bool(c.blocked))
         msg=c.note or t("저장 권한이 있는 영상만 이용하세요  ·  Ctrl+Enter 목록 추가|Save authorized content only  ·  Ctrl+Enter to add|请仅保存获授权的视频  ·  Ctrl+Enter 添加")
