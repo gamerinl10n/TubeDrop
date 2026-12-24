@@ -22,7 +22,7 @@ def missing(root):
 
 
 def _open(url):
-    return urlopen(Request(url, headers={"User-Agent": "TubeDrop/1.2"}), timeout=45)
+    return urlopen(Request(url, headers={"User-Agent": "TubeDrop/1.3"}), timeout=45)
 
 
 PINNED = {
@@ -111,7 +111,7 @@ def install(root, report, *, latest=False):
                 raise FileExistsError(root / name)
 
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 
 def check_app():

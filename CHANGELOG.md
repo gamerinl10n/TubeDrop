@@ -1,3 +1,13 @@
+## TubeDrop 1.3.0
+
+[Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.3.0/TubeDrop-1.3.0-Windows-x64-Full.zip) · 새 폴더에 모두 풀고 TubeDrop.exe를 실행하세요.
+
+- 긴 제목과 속도, 남은 시간을 마우스로 확인할 수 있습니다. 1시간 이상은 시·분·초로 표시합니다.
+- 앱 언어로 제목을 요청하고 채널명과 게시일을 보완합니다. 추정일은 ≈로 구분합니다. 선택 영상의 상세 조회를 지원합니다.
+- 형식별 예상 전송량과 실제 스트림 전송량을 구분하고 단일 작업도 전체 진행률에 반영합니다.
+
+YouTube가 제공하지 않는 정보는 표시되지 않을 수 있습니다. 본인 확인 제한은 유지됩니다. 서명되지 않은 Windows 앱입니다.
+
 ## TubeDrop 1.2.0
 
 **[전체판 다운로드 · Windows x64](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.2.0/TubeDrop-1.2.0-Windows-x64-Full.zip)**

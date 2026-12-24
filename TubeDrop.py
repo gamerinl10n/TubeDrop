@@ -13,6 +13,8 @@ from tkinter import filedialog, messagebox, ttk
 from urllib.request import urlopen
 
 import jobs
+import engine
+from transfer import Meter, merge, clock, fmt_size, estimate as estimate_size
 import portable
 from engine import ROOT, VIDEO, MODES, parse_urls
 
@@ -131,10 +133,6 @@ def request_visible():
     root.after(450, request_visible)
 
 
-def fmt_size(n):
-    return f"{n/2**30:.2f} GB" if n >= 2**30 else f"{n/2**20:.1f} MB"
-
-
 def lookup_message():
     if not lookup_errors:
         return ""
@@ -172,7 +170,9 @@ def draw():
         title, channel = item.get("title") or key, item.get("channel") or ""
         date = str(item.get("date") or "")
         duration = int(item.get("duration") or 0)
-        size = int(item.get("size") or 0)
+        size = estimate_size(item, prefs["mode"])
+        if key in progress and item.get("status") in ACTIVE and progress[key].size:
+            size = progress[key].size
         if key in selected and size:
             estimate += size
             known += 1
@@ -181,8 +181,11 @@ def draw():
         visible.append(key)
         status = item.get("status", "idle")
         value = progress.get(key) if status in ACTIVE else None
-        values = ("☑" if key in selected else "☐", title, channel,
-                  f"{duration//60}:{duration%60:02d}" if duration else "—", date or "—",
+        if value:
+            value = f"{value.pct:.1f}%"
+        shown_date = ("≈" if item.get("date_approx") else "") + date
+        values = ("☑" if key in selected else "☐", title, channel or "—",
+                  clock(duration) if duration else "—", shown_date or "—",
                   value or tr(STATUS.get(status, status)))
         if not tree.exists(key):
             tree.insert("", "end", iid=key)
@@ -194,9 +197,12 @@ def draw():
               tr("선택|Selected|已选") + f" {len(selected)}    " +
               tr("예상|Estimate|预估") + (" ≈ " + fmt_size(estimate) if known else " —") +
               (f" ({known}/{len(selected)})" if known < len(selected) else ""))
-    done = sum(records[k].get("status") not in ACTIVE for k in session if k in records)
-    total.set(f"{done} / {len(session)}")
-    bar.configure(maximum=max(len(session), 1), value=done)
+    processed = sum(records[k].get("status") not in ACTIVE for k in session if k in records)
+    current = sum(progress[k].pct / 100 for k in session if k in progress and
+                  records[k].get("status") in ACTIVE)
+    percent = 100 * (processed + current) / max(1,len(session))
+    total.set(f"{percent:.1f}%   {processed}/{len(session)}")
+    bar.configure(maximum=100, value=percent)
 
 
 def toggle(key):
@@ -313,7 +319,7 @@ def act(action):
             if not ids:
                 alert("저장 대상이 없습니다.|No eligible items.|没有可下载的项目。")
                 return
-        if action == "save":
+        if action in ("save","details"):
             hidden = len(set(ids) - set(tree.get_children()))
             if hidden and not messagebox.askokcancel("TubeDrop", str(hidden) + tr(
                     "개가 필터로 숨겨져 있습니다. 함께 저장할까요?| selected items hidden. Include them?| 个已选项目被隐藏。一起保存吗？")):
@@ -331,6 +337,17 @@ def act(action):
             show_empty()
             note.set(tr("목록 조회 중…|Reading links…|正在获取列表…"))
         else:
+            if action == "details":
+                if len(ids)>20 and not messagebox.askokcancel("TubeDrop",str(len(ids))+tr(
+                        "개 개별 조회 · 시간이 걸릴 수 있습니다.| individual requests. Continue?| 个单独请求，继续吗？")):
+                    return
+                if not work.busy():
+                    lookup_errors.clear()
+                    errors.clear()
+                work.details(ids)
+                mark_started()
+                note.set(tr("선택 영상 상세 조회 중…|Loading details…|正在获取详情…"))
+                return
             Path(prefs["dest"]).mkdir(parents=True, exist_ok=True)
             if not work.busy():
                 session.clear()
@@ -384,7 +401,9 @@ def poll():
         except queue.Empty:
             break
         if kind == "item" and VIDEO.fullmatch(key):
-            records[key] = dict(value, id=key, status=records.get(key, {}).get("status", "idle"))
+            row = merge(records.get(key,{}), value)
+            row.setdefault("status","idle")
+            records[key] = dict(row, id=key)
             changed()
             refresh = True
         elif kind == "status" and key in records:
@@ -394,9 +413,12 @@ def poll():
         elif kind == "verify":
             blocked[value] = key
             verify_btn.pack(side="right",padx=3)
+        elif kind == "plan":
+            progress.setdefault(key,Meter()).planned = int(value or 0)
         elif kind == "progress":
-            progress[key] = str(value)
-            note.set(str(value))
+            meter = progress.setdefault(key,Meter())
+            meter.update(str(value))
+            note.set(meter.detail)
             refresh = True
         elif kind == "image" and key in records:
             pictures[key] = ImageTk.PhotoImage(value)
@@ -457,6 +479,9 @@ def close():
 def set_pref(k, value):
     prefs[k] = value
     changed()
+    if k == "mode":
+        engine.MODE = value
+        draw()
     if k in ("lang", "dark"):
         root.after_idle(lambda: build(entry.get("1.0", "end-1c")))
 
@@ -515,6 +540,7 @@ def build(saved=""):
     global verify_btn, entry, tree, bar, dest, hint, headline, explanation
     for widget in root.winfo_children():
         widget.destroy()
+    engine.LANGUAGE, engine.MODE = prefs["lang"], prefs["mode"]
     dark = prefs["dark"]
     bg, card, ink, muted, tint, edge = (
         ("#10141f","#191f2e","#f1f4ff","#aab5cc","#27385c","#30394d") if dark else
@@ -653,6 +679,7 @@ def build(saved=""):
     button(title,"비우기|Clear|清空",clear,side="right")
     button(title,"선택 해제|Deselect|取消选择",lambda:choose(False),side="right")
     button(title,"표시 항목 선택|Select shown|选择可见",lambda:choose(True),side="right")
+    button(title,"상세 조회|Details|详情",lambda:act("details"),side="right")
     filters=row(left,4)
     label(filters,"제목 · 채널|Search|搜索",symbol="search")
     for var,caption,width in [(start_date,"시작일 YYYYMMDD|Since YYYYMMDD|起始 YYYYMMDD",10),(length,"최소 분|Min (m)|最少分钟",4)]:
@@ -683,6 +710,38 @@ def build(saved=""):
     tree.tag_configure("plain", background=card)
     tree.tag_configure("selected", background=tint)
     tree.bind("<Button-1>", lambda e: toggle(tree.identify_row(e.y)))
+    tip = tk.Label(tree, bg=tint, fg=ink, font=font, padx=9, pady=7,
+                   justify="left", relief="solid", borderwidth=1)
+
+    def inspect_row(e):
+        key = tree.identify_row(e.y)
+        if key not in records:
+            tip.place_forget()
+            return
+        item = records[key]
+        lines = [item.get("title") or key, (item.get("channel") or "—") + "   ·   " +
+                 str(tree.set(key,"date")) + "   ·   " + str(tree.set(key,"duration"))]
+        if key in progress and item.get("status") in ACTIVE:
+            lines.append(progress[key].detail)
+        tip.configure(text="\n".join(lines), wraplength=max(220, tree.winfo_width()-54))
+        tip.update_idletasks()
+        y = e.y+20 if e.y+tip.winfo_reqheight()+24 < tree.winfo_height() else e.y-tip.winfo_reqheight()-12
+        tip.place(x=8, y=max(0,y))
+        tip.lift()
+
+    def hide_tip(event=None):
+        if getattr(tree,"tip_event",None):
+            tree.after_cancel(tree.tip_event)
+            tree.tip_event = None
+        tip.place_forget()
+
+    def hover(e):
+        hide_tip()
+        tree.tip_event=tree.after(380,lambda:inspect_row(e))
+
+    tree.bind("<Motion>",hover)
+    for event in ("<Leave>","<MouseWheel>","<ButtonPress-1>"):
+        tree.bind(event,hide_tip,add="+")
     tree.bind("<space>", lambda e: toggle(tree.focus()))
     scroll = ttk.Scrollbar(area, command=tree.yview)
     scroll.pack(side="right", fill="y")
