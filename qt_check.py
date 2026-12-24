@@ -48,7 +48,8 @@ w.query.clear()
 scale=float(os.environ["QT_SCALE_FACTOR"])
 for lang in LANG:
     w.p.update(lang=lang,dark=lang=="English")
-    w.build(link)
+    w.build()
+    assert w.links.toPlainText()==link
     QTest.qWait(200)
     assert w.table.rowCount()==560
     assert w.table.columnWidth(1)>100

@@ -220,7 +220,7 @@ class Window(QMainWindow):
         button(title,"상세 조회|Details|详情",lambda:self.act("details"))
         button(title,"선택|Select|选择",lambda:self.choose(True))
         button(title,"해제|Reset|取消",lambda:self.choose(False))
-        button(title,"",self.c.clear,"trash").setToolTip(t("목록 비우기|Clear list|清空列表"))
+        button(title,"",self.clear_list,"trash").setToolTip(t("목록 비우기|Clear list|清空列表"))
         filters=row(left)
         self.query,self.minutes,self.date=QLineEdit(),QLineEdit(),QLineEdit()
         self.query.addAction(icon("search",self.dark),QLineEdit.LeadingPosition)
@@ -314,6 +314,12 @@ class Window(QMainWindow):
         self.cache={}
         self.draw()
 
+    def clear_list(self):
+        self.c.clear()
+        if not self.c.records:
+            self.images.clear()
+            self.requested.clear()
+
     def choose(self,visible):
         self.c.selected.clear()
         if visible:
@@ -404,7 +410,8 @@ class Window(QMainWindow):
             self.animate.setStartValue(self.bar.value())
             self.animate.setEndValue(target)
             self.animate.start()
-        self.dest.setText(self.p["dest"])
+        if self.dest.text()!=self.p["dest"]:
+            self.dest.setText(self.p["dest"])
         self.dest.setToolTip(self.p["dest"])
         self.verify.setVisible(bool(c.blocked))
         msg=c.note or t("저장 권한이 있는 영상만 이용하세요  ·  Ctrl+Enter 목록 추가|Save authorized content only  ·  Ctrl+Enter to add|请仅保存获授权的视频  ·  Ctrl+Enter 添加")
