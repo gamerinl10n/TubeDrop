@@ -10,7 +10,7 @@ public static class WindowTest {
   public struct Rect { public int Left,Top,Right,Bottom; }
 }
 '@
-$exe = (Resolve-Path dist/TubeDrop.exe).Path
+$exe = (Resolve-Path dist/TubeDrop/TubeDrop.exe).Path
 $boot = Start-Process -FilePath $exe -PassThru
 try {
   $until = (Get-Date).AddSeconds(45)
