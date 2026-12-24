@@ -10,6 +10,7 @@ import subprocess
 import threading
 
 import engine
+from transfer import estimate
 
 
 def number(value):
@@ -19,7 +20,7 @@ def number(value):
         return 0
 
 
-def metadata(row):
+def metadata(row, *, channel_tab=False, flat=False):
     key = row.get("id")
     if not isinstance(key, str) or not engine.VIDEO.fullmatch(key):
         return None
@@ -28,10 +29,25 @@ def metadata(row):
         stamp = number(row.get("timestamp"))
         date = datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y%m%d") if 0 < stamp < 4102444800 else ""
     duration = number(row.get("duration"))
-    size = number(row.get("filesize") or row.get("filesize_approx"))
-    return dict(id=key, title=row.get("title") or key,
-                channel=row.get("channel") or row.get("uploader") or "",
-                date=date, duration=duration, size=size or duration * 250000,
+    size = number(row.get("filesize"))
+    estimated = False
+    streams = row.get("requested_formats") or []
+    if not size and streams:
+        parts = [number(stream.get("filesize") or stream.get("filesize_approx"))
+                 for stream in streams]
+        if all(parts):
+            size = sum(parts)
+            estimated = any(not number(stream.get("filesize")) for stream in streams)
+    if not size:
+        size = number(row.get("filesize_approx"))
+        estimated = bool(size)
+    # The playlist owner is only a reliable fallback on a channel's own Videos tab.
+    channel = row.get("channel") or row.get("uploader") or ""
+    if channel_tab and not channel:
+        channel = row.get("playlist_channel") or row.get("playlist_uploader") or ""
+    return dict(id=key, title=row.get("title") or key, channel=channel,
+                date=date, date_approx=bool(date and flat), duration=duration,
+                size=size, size_estimated=estimated, detailed=not flat,
                 thumbnail=f"https://i.ytimg.com/vi/{key}/mqdefault.jpg")
 
 
@@ -113,6 +129,12 @@ class Queue:
                 self.pending.append(("", url))
             self._pump()
 
+    def details(self, ids):
+        keys = list(dict.fromkeys(ids))
+        if any(not engine.VIDEO.fullmatch(key) for key in keys):
+            raise ValueError("Invalid video ID")
+        self.add([engine.BASE + "/watch?v=" + key for key in keys])
+
     def save(self, items, folder, mode, workers, naming, grouping):
         with self.lock:
             self.limit = min(3, max(1, int(workers)))
@@ -166,12 +188,15 @@ class Queue:
                 if complete(dest, key, mode):
                     result = "exists"
                     return
-                required = 0 if mode == "자막" else number(item.get("size"))
+                required = estimate(item,mode)
                 if shutil.disk_usage(dest).free < required + 16 * 1024**2:
                     raise OSError("Insufficient disk space")
                 args = command(key, dest, mode, naming)
             else:
+                list_mode = engine.MODE
                 args = engine.listing(task)
+                flat = "--flat-playlist" in args
+                channel_tab = flat and args[-1].endswith("/videos")
             with self.lock:
                 if stop.is_set():
                     return
@@ -186,9 +211,22 @@ class Queue:
                         continue
                     line = raw.strip()
                     if not key and line.startswith("{"):
-                        row = metadata(json.loads(line))
+                        row = metadata(json.loads(line), channel_tab=channel_tab, flat=flat)
                         if row:
+                            if not flat:
+                                row["size_mode"] = list_mode
                             self.emit("item", row["id"], row)
+                    elif key and line.startswith("INFO|"):
+                        payload, a, b = line[5:].rsplit("|",2)
+                        row = metadata(json.loads(payload))
+                        if row:
+                            if number(a) and number(b):
+                                row["size"] = number(a)+number(b)
+                            row["size_mode"] = mode
+                            self.emit("item",key,row)
+                            self.emit("plan",key,row["size"])
+                    elif key and line.startswith("TD|"):
+                        self.emit("progress",key,line)
                     elif key and line.startswith("[download]") and "%" in line:
                         self.emit("progress", key, line[10:].strip()[:150])
                     elif line:

@@ -53,6 +53,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
         with patch.object(jobs, "command", local):
             save("done")
+            assert any(e[0]=="progress" and e[2].startswith("TD|") for e in events), events[-6:]
             saved = next(dest.rglob("*.mp4"))
             subprocess.run([tools/"ffmpeg.exe","-v","error","-xerror","-i", saved,
                             "-f","null","-"], check=True)
@@ -131,7 +132,20 @@ for i,title in enumerate(["Localizing games for global players","Building immers
     ui.pictures[key]=ui.icon("logo","#3454ff",32)
     if i%2==0:
         ui.selected.add(key)
+for i in range(4,560):
+    key = f"{i:011d}"
+    ui.records[key]=dict(id=key,title=f"Sample {i}",channel="Sample",duration=60,status="idle")
+key="abcdefghij0"
+ui.records[key].update(duration=10511,status="running",title="Localizing games for global players · long title demo")
+ui.session.add(key)
+ui.incoming.put(("progress",key,"TD|video|1050|10000|0|200|42|0"))
+ui.poll()
 ui.draw()
+assert len(ui.tree.get_children())==560
+assert ui.tree.set(key,"duration")=="2:55:11"
+assert ui.tree.set(key,"state")=="10.5%"
+assert abs(float(ui.bar["value"])-10.5)<0.01
+print("PASS: 560 rows, 2:55:11, 10.5%")
 capture("B")
 ui.incoming.put(("verify", "", link))
 ui.poll()

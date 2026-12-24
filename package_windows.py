@@ -12,7 +12,7 @@ import portable
 dist = Path("dist")
 out = Path("packages")
 out.mkdir(exist_ok=True)
-sources = out / "TubeDrop-1.2.0-Helper-Sources.zip"
+sources = out / "TubeDrop-1.3.0-Helper-Sources.zip"
 with zipfile.ZipFile(sources, "w") as z:
     for name, url in {
         "ffmpeg.tar.gz":"https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/74e4393595",
@@ -33,7 +33,7 @@ for name,url in notices.items():
     with portable._open(url) as r:
         license_files[name] = r.read()
 for edition in ["Full","Lite"]:
-    target = out / f"TubeDrop-1.2.0-Windows-x64-{edition}.zip"
+    target = out / f"TubeDrop-1.3.0-Windows-x64-{edition}.zip"
     with zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED) as z:
         for name in ["README.md","LICENSE","CHANGELOG.md","NOTICES.txt","HELPERS.md"]:
             z.write(name)
