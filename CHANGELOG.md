@@ -1,3 +1,14 @@
+## TubeDrop 1.2.0
+
+**[전체판 다운로드 · Windows x64](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.2.0/TubeDrop-1.2.0-Windows-x64-Full.zip)**
+
+새 폴더에 압축을 모두 풀고 TubeDrop.exe를 실행하세요. 전체판에는 yt-dlp, Deno, FFmpeg, ffprobe가 포함되어 있습니다. 도구 준비를 누르지 않아도 됩니다.
+
+- 경량판(Lite)은 보조 도구를 처음 받을 때 GitHub API를 사용하지 않습니다.
+- 수동 업데이트 시 요청 제한 안내와 재시도 시각 표시를 개선했습니다.
+- Helper-Sources는 소스 자료입니다. 앱 실행에는 필요하지 않습니다.
+- 코드 서명은 적용하지 않았습니다. YouTube 본인 확인 요구는 별개이며 실제 NDC 영상 저장은 검증되지 않았습니다.
+
 ## TubeDrop 1.1.0
 
 Windows x64용 **TubeDrop-1.1.0-Windows-x64.zip**을 새 폴더에 풀고 TubeDrop.exe를 실행하세요. 처음에는 **도구 → 도구 준비**를 선택하세요. 인터넷이 필요하며 Windows 코드 서명은 적용하지 않았습니다.

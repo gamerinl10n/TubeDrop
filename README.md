@@ -8,15 +8,15 @@ YouTube 영상과 재생목록, 채널의 일반 동영상 탭을 한 목록에�
 
 ## 시작하기
 
-1. Releases에서 TubeDrop-1.1.0-Windows-x64.zip을 받아 쓰기 가능한 빈 폴더에 압축을 풀고 TubeDrop.exe를 실행합니다. 소스 코드 ZIP과 구분하세요.
-2. **도구 → 도구 준비**를 누릅니다. 동의하면 GitHub에서 yt-dlp, Deno, FFmpeg와 ffprobe를 앱 폴더에 받습니다. 설치 관리자나 관리자 권한은 필요하지 않습니다. 첫 준비에는 인터넷이 필요합니다.
+1. Releases에서 TubeDrop-1.2.0-Windows-x64-Full.zip을 받아 쓰기 가능한 빈 폴더에 압축을 풀고 TubeDrop.exe를 실행합니다. 소스 코드 ZIP과 구분하세요.
+2. 전체판은 보조 도구가 포함되어 바로 링크를 입력하면 됩니다. 경량판만 **도구 → 도구 준비**를 누르세요. 최초 준비는 고정 배포 주소와 SHA-256을 사용합니다. 최신 버전 확인은 수동 업데이트에서만 실행합니다. [보조 도구 및 소스](HELPERS.md)
 3. 링크를 한 줄에 하나씩 입력하거나 텍스트로 끌어 놓고 **목록 추가**를 누릅니다. 전체 재생목록에는 /playlist?list= 주소를 사용합니다. watch 주소는 한 편만 가져옵니다.
 4. 제목·채널, 최소 길이(분), 시작일(YYYYMMDD)로 필터링합니다. **표시 항목 선택**은 선택을 현재 결과로 교체합니다. 행을 클릭해 직접 고를 수도 있습니다.
 5. 형식, 동시 작업 수(1~3), 파일명과 분류 방식, 폴더를 확인하고 **선택 항목 저장**을 누릅니다. 진행 중 링크를 더 추가하거나 실패한 영상만 재시도할 수 있습니다.
 
-**English** — Unzip the Windows package in a writable folder, run TubeDrop.exe, choose English and select Get tools. Paste one authorized YouTube URL per line, add links, select rows and choose Save selected.
+**English** — Unzip the Windows package in a writable folder, run TubeDrop.exe, choose English and select Get tools only for Lite. Paste one authorized YouTube URL per line, add links, select rows and choose Save selected.
 
-**简体中文** — 将 Windows 压缩包解压到可写的空文件夹，运行 TubeDrop.exe，选择简体中文并点击“获取工具”。每行粘贴一个获授权的 YouTube 链接，添加列表，勾选后点击“下载所选”。
+**简体中文** — 将 Windows 压缩包解压到可写的空文件夹，运行 TubeDrop.exe，选择简体中文。仅精简版需点击“获取工具”。每行粘贴一个获授权的 YouTube 链接，添加列表，勾选后点击“下载所选”。
 
 ## 저장 방식
 
@@ -46,7 +46,7 @@ python TubeDrop.py
 
 [Windows 빌드](.github/workflows/windows.yml)는 EXE의 선택·필터·언어 전환과 창 크기 변경을 검사합니다. 통합 검사는 직접 생성한 미디어를 로컬 HTTP 서버로 제공합니다. 외부 YouTube 서비스의 현재 가용성까지 보장하지 않습니다.
 
-앱 소스는 MIT 라이선스입니다. 앱에서 별도로 받는 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Deno](https://github.com/denoland/deno), [FFmpeg Windows 빌드](https://github.com/GyanD/codexffmpeg)는 각 배포처의 라이선스를 따릅니다.
+앱 소스는 MIT 라이선스입니다. 전체판에 포함되거나 경량판에서 받는 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Deno](https://github.com/denoland/deno), [FFmpeg Windows 빌드](https://github.com/GyanD/codexffmpeg)는 각 배포처의 라이선스를 따릅니다.
 
 ## YouTube 본인 확인
 

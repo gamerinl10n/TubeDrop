@@ -40,7 +40,7 @@ class PortableTests(unittest.TestCase):
             self.assertEqual(fetch.call_count, 3)
 
     def test_update_rollback(self):
-        def stage(root, report):
+        def stage(root, report, **kwargs):
             for name in portable.missing(root):
                 (root / name).write_bytes(b"latest")
 
@@ -61,3 +61,14 @@ class PortableTests(unittest.TestCase):
             portable.update(root, self.messages.append)
             self.assertFalse(portable.missing(root))
             self.assertEqual((root/"yt-dlp.exe").read_bytes(), b"latest")
+
+    def test_pinned_setup(self):
+        with patch("portable._open", side_effect=AssertionError), patch("portable._download") as fetch:
+            for repo, pattern, _ in portable.TOOLS:
+                portable._fetch(repo, pattern, None, print)
+            self.assertEqual(fetch.call_count, 3)
+
+    def test_limit(self):
+        from urllib.error import HTTPError
+        exc = HTTPError("https://api.github.com",403,"rate limit exceeded",{"Retry-After":"60"},None)
+        self.assertIn("재시도 ", portable.tool_error(exc, "한국어"))
