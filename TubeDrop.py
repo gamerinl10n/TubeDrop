@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QSize, QUrl, QRect, QPropertyAnimation, QEasingCurve
-from PySide6.QtGui import QPixmap, QDesktopServices, QColor, QShortcut, QKeySequence
+from PySide6.QtGui import QPainter, QPen, QPixmap, QDesktopServices, QColor, QShortcut, QKeySequence
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
@@ -25,6 +25,27 @@ class Links(QPlainTextEdit):
             self.insertPlainText("\n".join(u.toString() for u in data.urls())+"\n")
         else:
             self.insertPlainText(data.text())
+
+
+class Choice(QComboBox):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(QColor("#7992ba"), 2))
+        x, y = self.width()-15, self.height()//2
+        painter.drawLine(x-4,y-2,x,y+2)
+        painter.drawLine(x,y+2,x+4,y-2)
+        painter.end()
+
+
+class VideoTable(QTableWidget):
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width = self.width()
+        self.setColumnHidden(3, width < 610)
+        self.setColumnHidden(2, width < 485)
+        self.setColumnWidth(4, 84 if width < 610 else 98)
 
 
 class VideoCell(QStyledItemDelegate):
@@ -49,9 +70,13 @@ class VideoCell(QStyledItemDelegate):
             else:
                 icon("logo",w.dark).paint(painter,QRect(x+21,r.center().y()-14,28,28))
             x += 82
+        subtitle = [rec.get("channel") or "—"]
+        for col in (2,3):
+            if w.table.isColumnHidden(col):
+                subtitle.append(index.siblingAtColumn(col).data() or "—")
         font = opt.font
         for title, offset, text in [(True,-23,rec.get("title") or key or ""),
-                                    (False,1,rec.get("channel") or "—")]:
+                                    (False,1," · ".join(subtitle))]:
             font.setPixelSize(15 if title else 13)
             font.setBold(title)
             painter.setFont(font)
@@ -179,8 +204,10 @@ class Window(QMainWindow):
             return b
 
         def combo(layout,key,values,labels=None):
-            obj=QComboBox()
+            obj=Choice()
             obj.addItems([t(x) for x in (labels or values)])
+            obj.setMinimumContentsLength(4)
+            obj.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             obj.setCurrentIndex(values.index(p[key]))
             obj.currentIndexChanged.connect(lambda i:self.pref(key,values[i]))
             layout.addWidget(obj,1)
@@ -235,7 +262,7 @@ class Window(QMainWindow):
             filters.addWidget(field)
             field.textChanged.connect(self.draw)
 
-        table=self.table=QTableWidget(0,5)
+        table=self.table=VideoTable(0,5)
         table.setHorizontalHeaderLabels(["✓",t("영상  /  채널|Video  /  Channel|视频 / 频道"),t("길이|Length|时长"),t("게시일|Date|日期"),t("상태|Status|状态")])
         table.verticalHeader().hide()
         table.verticalHeader().setDefaultSectionSize(64)
@@ -259,7 +286,7 @@ class Window(QMainWindow):
 
         self.right=QFrame()
         self.right.setObjectName("card")
-        self.right.setFixedWidth(295)
+        self.right.setFixedWidth(272)
         body.addWidget(self.right)
         right=QVBoxLayout(self.right)
         right.setContentsMargins(14,12,14,12)
@@ -281,7 +308,7 @@ class Window(QMainWindow):
             ("폴더 분류|Group|分类","group",["none","channel","year"],["없음|None|无","채널|Channel|频道","연도|Year|年份"]),
             ("동시 저장|Parallel|并发数","workers",["1","2","3"],None)]:
             f=row(output)
-            label(f,name).setFixedWidth(79)
+            label(f,name).setFixedWidth(68)
             combo(f,key,values,labels)
         loc=row(output)
         label(loc,"저장 위치|Destination|保存位置","metric",1)

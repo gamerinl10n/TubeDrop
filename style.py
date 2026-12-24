@@ -59,7 +59,7 @@ def stylesheet(dark: bool) -> str:
     QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus { background: $card; border-color: $focus; }
     QLineEdit:read-only { color: $muted; }
     QComboBox { padding-right: 20px; min-height: 20px; }
-    QComboBox::drop-down { width: 20px; border: 0; }
+    QComboBox::drop-down { width: 0px; border: 0; }
     QComboBox QAbstractItemView, QMenu {
         background: $card; color: $ink; border: 1px solid $line;
         selection-background-color: $tint; selection-color: $ink; padding: 4px;
