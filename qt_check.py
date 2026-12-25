@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert observed==[saved.name]
     with patch.object(c.work,"save") as save:
         c._save([item])
-        assert not save.call_args.args[0]
+        assert not save.call_args.args[0], (c.history,c.prefs,item, saved.resolve(),Path(tmp).resolve())
         saved.unlink()
         c._save([item])
         assert save.call_args.args[0][0]["id"]==item

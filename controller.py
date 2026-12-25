@@ -221,7 +221,7 @@ class Controller(QObject):
         self.session.update(ids)
         pending=[]
         for key in ids:
-            if any(path.is_relative_to(root) and jobs.matches_output(path,key,p["mode"])
+            if any(jobs.matches_output(path,key,p["mode"]) and path.resolve().is_relative_to(root)
                    for path in history.get(key,[])):
                 self.records[key]["status"]="exists"
             else:
