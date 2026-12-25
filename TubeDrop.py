@@ -4,8 +4,8 @@ from time import monotonic
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QSize, QUrl, QRect, QPropertyAnimation, QEasingCurve
-from PySide6.QtGui import QPainter, QPen, QPixmap, QDesktopServices, QColor, QShortcut, QKeySequence
+from PySide6.QtCore import Qt, QEvent, QObject, QRectF, QTimer, QSize, QUrl, QRect, QPropertyAnimation, QEasingCurve
+from PySide6.QtGui import QPainter, QPainterPath, QRegion, QPen, QPixmap, QDesktopServices, QColor, QShortcut, QKeySequence
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
@@ -18,6 +18,21 @@ import engine
 from controller import Controller, LANG, STATUS, ACTIVE
 from transfer import clock, fmt_size, estimate
 from style import icon, stylesheet
+
+
+def clip_popup(panel):
+    popup = panel.window()
+    rect = QRect(panel.mapTo(popup, panel.rect().topLeft()), panel.size())
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(rect), 10, 10)
+    popup.setMask(QRegion(path.toFillPolygon().toPolygon()))
+
+
+class MenuClip(QObject):
+    def eventFilter(self, obj, event):
+        if isinstance(obj, QMenu) and event.type() in (QEvent.Show, QEvent.Resize) and obj.isWindow():
+            clip_popup(obj)
+        return False
 
 
 class Links(QPlainTextEdit):
@@ -37,6 +52,11 @@ class Choice(QComboBox):
         self.setView(view)
         view.setMinimumWidth(156)
         self.setCursor(Qt.PointingHandCursor)
+
+    def showPopup(self):
+        super().showPopup()
+        if self.view().isVisible():
+            clip_popup(self.view())
 
     def paintEvent(self, event):
         super().paintEvent(event)
@@ -110,6 +130,8 @@ class VideoCell(QStyledItemDelegate):
 class Window(QMainWindow):
     def __init__(self, smoke=False):
         super().__init__()
+        self.menu_clip = MenuClip(self)
+        QApplication.instance().installEventFilter(self.menu_clip)
         self.setWindowTitle("TubeDrop")
         self.setWindowIcon(icon("logo"))
         self.smoke = smoke
@@ -305,7 +327,6 @@ class Window(QMainWindow):
         tools=button(head,"도구|Tools|工具",lambda:None,"settings")
         tools.setObjectName("tools")
         menu=QMenu(tools)
-        menu.setAttribute(Qt.WA_TranslucentBackground)
         for title,action in [("도구 준비|Get tools|获取工具","install"),
                              ("도구 업데이트|Update tools|更新工具","update"),
                              ("앱 버전 확인|Check version|检查版本","check")]:
