@@ -1,3 +1,14 @@
+## TubeDrop 1.5.1
+
+[Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.5.1/TubeDrop-1.5.1-Windows-x64-Full.zip)
+
+기존 앱을 닫고 전체판 ZIP을 새 폴더에 모두 풀어 TubeDrop.exe를 실행하세요.
+
+- 언어와 저장 설정의 선택 메뉴, 도구 메뉴, 확인창에 라이트·다크 테마를 적용했습니다.
+- 목록을 비울 때 취소가 기본으로 선택됩니다. 저장한 파일은 유지됩니다.
+- 저장 폴더 경로는 가운데를 줄여 표시합니다. 마우스를 올리면 전체 경로가 보입니다.
+- 대기 중에는 진행률을 숨기고 사용 안내는 도구 메뉴로 옮겼습니다.
+
 ## TubeDrop 1.5.0
 
 [Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.5.0/TubeDrop-1.5.0-Windows-x64-Full.zip)
