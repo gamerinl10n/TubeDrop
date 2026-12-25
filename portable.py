@@ -111,7 +111,7 @@ def install(root, report, *, latest=False):
                 raise FileExistsError(root / name)
 
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 
 
 def check_app():
