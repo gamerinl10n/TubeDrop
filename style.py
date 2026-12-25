@@ -25,7 +25,8 @@ def stylesheet(dark: bool) -> str:
         selection-background-color: #315DDA;
         selection-color: white;
     }
-    QMainWindow, QDialog, QWidget#central { background-color: $bg; }
+    QMainWindow, QWidget#central { background-color: $bg; }
+    QDialog { background-color: $card; }
     QFrame#card, QFrame#header {
         background: $card; border: 1px solid $line; border-radius: 14px;
     }
@@ -34,39 +35,56 @@ def stylesheet(dark: bool) -> str:
     QLabel#brand { font-family: "Segoe UI"; font-size: 23px; font-weight: 700; }
     QLabel#title { font-size: 17px; font-weight: 700; }
     QLabel#muted { color: $muted; font-size: 13px; }
-    QLabel#metric { color: $link; font-size: 14px; font-weight: 600; }
+    QLabel#metric { color: $link; font-size: 13px; font-weight: 500; }
     QPushButton {
-        border: 1px solid $line; border-radius: 8px; padding: 6px 11px;
-        background: $card; min-height: 20px; font-size: 14px; font-weight: 600;
+        border: 1px solid $line; border-radius: 8px; padding: 6px 12px;
+        background: $card; min-height: 20px; font-size: 14px; font-weight: 500;
     }
-    QPushButton#quiet { background: transparent; border-color: transparent; padding: 6px 8px; }
-    QPushButton:hover, QPushButton#quiet:hover { background: $hover; color: $link; }
-    QPushButton:pressed, QPushButton#quiet:pressed { background: $tint; }
+    QPushButton#tools, QPushButton#quiet { background: transparent; border-color: transparent; padding: 6px 8px; }
+    QPushButton#secondary { background: $subtle; padding: 6px 8px; }
+    QPushButton#tools { padding-right: 24px; }
+    QPushButton::menu-indicator { subcontrol-origin: padding; subcontrol-position: center right; right: 6px; }
+    QPushButton#secondary:hover, QPushButton:hover, QPushButton#tools:hover, QPushButton#quiet:hover { background: $hover; color: $link; }
+    QPushButton#secondary:pressed, QPushButton:pressed, QPushButton#tools:pressed, QPushButton#quiet:pressed { background: $tint; }
     QPushButton#primary {
-        background: #2C56DA; color: white; border-color: #2C56DA; padding: 8px 14px;
+        font-weight: 600; background: #2C56DA; color: white; border-color: #2C56DA; padding: 8px 14px;
     }
     QPushButton#primary:hover { background: #234AC9; border-color: #234AC9; }
     QPushButton#primary:pressed { background: #193DAE; }
-    QPushButton:focus, QPushButton#quiet:focus { border-color: $focus; }
+    QPushButton#danger { background: #BD2C40; color: white; border-color: #BD2C40; }
+    QPushButton#danger:hover { background: #AA2235; border-color: #AA2235; }
+    QPushButton#danger:pressed { background: #941D2E; }
+    QPushButton#danger:focus { border-color: #FFB1BC; }
+    QPushButton:focus, QPushButton#secondary:focus, QPushButton#tools:focus, QPushButton#quiet:focus { border-color: $focus; }
     QPushButton#primary:focus { border-color: #9CB8FF; }
-    QPushButton:disabled, QPushButton#quiet:disabled, QPushButton#primary:disabled {
+    QPushButton#secondary:disabled, QPushButton#danger:disabled,
+    QPushButton:disabled, QPushButton#tools:disabled, QPushButton#quiet:disabled, QPushButton#primary:disabled {
         color: $disabled; background: $subtle; border-color: $line;
     }
     QLineEdit, QPlainTextEdit, QComboBox {
         background: $subtle; border: 1px solid $line; border-radius: 8px; padding: 6px 8px;
         font-size: 14px;
     }
-    QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus { background: $card; border-color: $focus; }
+    QComboBox:hover, QLineEdit:hover, QPlainTextEdit:hover { border-color: $thumb; }
+    QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QComboBox:on { background: $card; border-color: $focus; }
     QLineEdit:read-only { color: $muted; }
     QComboBox { padding-right: 20px; min-height: 20px; }
     QComboBox::drop-down { width: 0px; border: 0; }
     QComboBox QAbstractItemView, QMenu {
+        font-size: 14px; border-radius: 10px; outline: none;
         background: $card; color: $ink; border: 1px solid $line;
         selection-background-color: $tint; selection-color: $ink; padding: 4px;
     }
-    QMenu::item { padding: 7px 22px 7px 12px; border-radius: 6px; }
-    QMenu::item:selected { background: $tint; color: $link; }
-    QMenu::separator { height: 1px; background: $line; margin: 4px; }
+    QComboBox QAbstractItemView::item {
+        min-height: 24px; padding: 4px 8px; border-radius: 6px;
+    }
+    QMenu::item { padding: 8px 20px 8px 12px; border-radius: 6px; }
+    QComboBox QAbstractItemView::item:hover { background: $hover; }
+    QComboBox QAbstractItemView::item:selected, QMenu::item:selected {
+        background: $tint; color: $link;
+    }
+    QMenu::item:disabled { color: $disabled; }
+    QMenu::separator { height: 1px; background: $line; margin: 4px 8px; }
     QTableWidget {
         background: $card; alternate-background-color: $subtle; border: none;
         gridline-color: $line; selection-background-color: $tint;
@@ -152,6 +170,23 @@ def icon(name, dark=False, white=False) -> QIcon:
                     x, y = cos(pi*i/4), sin(pi*i/4)
                     r = 8 if name == "settings" else 7
                     line(12+r*x, 12+r*y, 12+10*x, 12+10*y)
+            elif name == "check":
+                line(4, 12, 10, 18, 20, 6)
+            elif name == "history":
+                p.drawArc(QRectF(3, 3, 18, 18), 165*16, -310*16)
+                line(3, 5, 3, 10, 8, 10)
+                line(12, 7, 12, 12, 16, 14)
+            elif name == "info":
+                p.drawEllipse(QRectF(3, 3, 18, 18))
+                line(12, 11, 12, 16)
+                p.drawPoint(QPointF(12, 7.5))
+            elif name == "update":
+                p.drawArc(QRectF(3, 3, 18, 18), 25*16, 130*16)
+                p.drawArc(QRectF(3, 3, 18, 18), 205*16, 130*16)
+                line(15, 8, 20, 8, 20, 3)
+                line(9, 16, 4, 16, 4, 21)
+            elif name == "chevron":
+                line(6, 9, 12, 15, 18, 9)
             elif name == "folder":
                 line(2, 19, 2, 5, 9, 5, 12, 8, 22, 8, 22, 19, 2, 19)
             elif name == "download":

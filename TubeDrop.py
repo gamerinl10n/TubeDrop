@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
     QLineEdit, QPlainTextEdit, QComboBox, QMenu, QTableWidget, QTableWidgetItem,
     QStyledItemDelegate, QHeaderView, QAbstractItemView, QProgressBar, QFileDialog,
-    QDialog, QMessageBox, QWidget, QScrollArea, QSizePolicy, 
+    QDialog, QListView, QWidget, QScrollArea, QSizePolicy, 
 )
 
 import engine
@@ -29,6 +29,15 @@ class Links(QPlainTextEdit):
 
 
 class Choice(QComboBox):
+    def __init__(self):
+        super().__init__()
+        view=QListView()
+        view.setMouseTracking(True)
+        view.setItemDelegate(QStyledItemDelegate(view))
+        self.setView(view)
+        view.setMinimumWidth(156)
+        self.setCursor(Qt.PointingHandCursor)
+
     def paintEvent(self, event):
         super().paintEvent(event)
         painter = QPainter(self)
@@ -38,6 +47,16 @@ class Choice(QComboBox):
         painter.drawLine(x-4,y-2,x,y+2)
         painter.drawLine(x,y+2,x+4,y-2)
         painter.end()
+
+
+class FolderPath(QLabel):
+    def setPath(self,path):
+        self.setToolTip(path)
+        self.setText(self.fontMetrics().elidedText(path,Qt.ElideMiddle,max(0,self.contentsRect().width()-8)))
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        self.setPath(self.toolTip())
 
 
 class VideoTable(QTableWidget):
@@ -166,7 +185,49 @@ class Window(QMainWindow):
             path.mkdir(parents=True,exist_ok=True)
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
         except OSError as exc:
-            QMessageBox.warning(self,"TubeDrop",str(exc))
+            self.prompt("폴더 열기|Open folder|打开文件夹",str(exc))
+
+    def prompt(self,title,message,actions=(),danger=False):
+        dialog=QDialog(QApplication.activeModalWidget() or self)
+        dialog.setWindowTitle("TubeDrop")
+        layout=QVBoxLayout(dialog)
+        layout.setContentsMargins(24,20,24,20)
+        layout.setSpacing(16)
+        heading=QLabel(self.t(title))
+        heading.setObjectName("title")
+        layout.addWidget(heading)
+        body=QLabel()
+        body.setTextFormat(Qt.PlainText)
+        body.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        body.setWordWrap(True)
+        body.setFixedWidth(380)
+        body.setText(message)
+        scroll=QScrollArea()
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(body)
+        height=body.heightForWidth(380)
+        body.resize(380,height)
+        scroll.setFixedSize(404,min(280,height+4))
+        layout.addWidget(scroll)
+        buttons=QHBoxLayout()
+        buttons.addStretch()
+        layout.addLayout(buttons)
+        close=QPushButton(self.t("취소|Cancel|取消" if actions else "닫기|Close|关闭"))
+        close.setObjectName("secondary")
+        close.clicked.connect(dialog.reject)
+        buttons.addWidget(close)
+        for index,action in enumerate(actions,1):
+            button=QPushButton(self.t(action))
+            button.setObjectName("danger" if danger else "primary" if index==len(actions) else "quiet")
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda checked=False,result=index:dialog.done(result))
+            buttons.addWidget(button)
+        close.setDefault(True)
+        close.setFocus()
+        result=dialog.exec()
+        dialog.deleteLater()
+        return result
 
     def build(self):
         t,p=self.t,self.p
@@ -174,16 +235,24 @@ class Window(QMainWindow):
         self.dark=p["dark"]
         self.ink,self.muted,self.tint=("#f2f5ff","#a5b3c9","#233959") if self.dark else ("#16233b","#596a83","#e6efff")
         self.setStyleSheet(stylesheet(self.dark))
+        if sys.platform=="win32" and sys.getwindowsversion().build>=22000:
+            import ctypes
+            caption=ctypes.c_uint(0x221510 if self.dark else 0xFAF5F2)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(int(self.winId())),35,
+                                                      ctypes.byref(caption),ctypes.sizeof(caption))
+            dark=ctypes.c_int(self.dark)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(int(self.winId())),20,
+                                                      ctypes.byref(dark),ctypes.sizeof(dark))
         canvas=QWidget()
         canvas.setObjectName("central")
         self.setCentralWidget(canvas)
         main=QVBoxLayout(canvas)
-        main.setContentsMargins(16,10,16,10)
-        main.setSpacing(10)
+        main.setContentsMargins(16,12,16,8)
+        main.setSpacing(8)
 
         def row(layout):
             line=QHBoxLayout()
-            line.setSpacing(6)
+            line.setSpacing(8)
             layout.addLayout(line)
             return line
 
@@ -192,7 +261,7 @@ class Window(QMainWindow):
             box.setObjectName("card")
             layout.addWidget(box,weight)
             section=QVBoxLayout(box)
-            section.setContentsMargins(13,11,13,11)
+            section.setContentsMargins(12,12,12,12)
             section.setSpacing(8)
             return section
 
@@ -210,6 +279,7 @@ class Window(QMainWindow):
                 b.setIcon(icon(symbol,self.dark,name=="primary"))
                 b.setIconSize(QSize(18,18))
             b.clicked.connect(lambda checked=False:fn())
+            b.setFocusPolicy(Qt.TabFocus)
             b.setCursor(Qt.PointingHandCursor)
             layout.addWidget(b)
             return b
@@ -233,12 +303,20 @@ class Window(QMainWindow):
         button(head,"라이트|Light|浅色" if self.dark else "다크|Dark|深色",
                lambda:self.pref("dark",not self.dark),"sun" if self.dark else "moon")
         tools=button(head,"도구|Tools|工具",lambda:None,"settings")
+        tools.setObjectName("tools")
         menu=QMenu(tools)
+        menu.setAttribute(Qt.WA_TranslucentBackground)
         for title,action in [("도구 준비|Get tools|获取工具","install"),
                              ("도구 업데이트|Update tools|更新工具","update"),
                              ("앱 버전 확인|Check version|检查版本","check")]:
-            menu.addAction(t(title),lambda checked=False,a=action:self.c.tools(a))
-        menu.addAction(t("다운로드 기록|Download history|下载记录"),self.show_history)
+            symbol={"install":"download","update":"update","check":"info"}[action]
+            item=menu.addAction(icon(symbol,self.dark),t(title))
+            item.triggered.connect(lambda checked=False,a=action:self.c.tools(a))
+        menu.addSeparator()
+        menu.addAction(icon("history",self.dark),t("다운로드 기록|Download history|下载记录")).triggered.connect(self.show_history)
+        menu.addAction(icon("info",self.dark),t("이용 안내|Usage guide|使用说明")).triggered.connect(
+            lambda:self.prompt("이용 안내|Usage guide|使用说明",t("저장 권한이 있는 영상만 이용하세요.\n링크를 한 줄에 하나씩 입력한 뒤 Ctrl+Enter로 목록에 추가하세요.|Only save videos you have permission to download.\nEnter one link per line and press Ctrl+Enter to add them.|请仅保存获授权的视频。\n每行输入一个链接，按 Ctrl+Enter 添加。")))
+        menu.addSeparator()
         auto=menu.addAction(t("시작 시 업데이트 확인|Check on startup|启动时检查更新"))
         auto.setCheckable(True)
         auto.setChecked(p.get("updates",True))
@@ -247,9 +325,10 @@ class Window(QMainWindow):
 
         line=row(card(main))
         self.links=Links()
-        self.links.setFixedHeight(58)
+        self.links.setFixedHeight(52)
         self.links.setPlaceholderText(t("YouTube 영상 · 채널 · 재생목록 링크를 한 줄에 하나씩 입력하세요|Paste or drop one YouTube link per line|每行粘贴一个 YouTube 链接"))
         self.links.setPlainText(saved[0])
+        self.links.setToolTip(t("Ctrl+Enter로 목록 추가|Ctrl+Enter to add links|Ctrl+Enter 添加链接"))
         line.addWidget(self.links,1)
         button(line,"붙여넣기|Paste|粘贴",lambda:self.links.appendPlainText(QApplication.clipboard().text().strip()),"paste")
         button(line,"목록 추가|Add links|添加列表",lambda:self.act("load"),"plus","primary")
@@ -260,7 +339,7 @@ class Window(QMainWindow):
         left=card(body,1)
         title=row(left)
         self.heading=label(title,"다운로드 목록|Downloads|下载列表","title",1)
-        button(title,"상세 조회|Details|详情",lambda:self.act("details"))
+        button(title,"상세 조회|Details|详情",lambda:self.act("details"),"","secondary")
         button(title,"선택|Select|选择",lambda:self.choose(True))
         button(title,"해제|Reset|取消",lambda:self.choose(False))
         button(title,"",self.clear_list,"trash").setToolTip(t("목록 비우기|Clear list|清空列表"))
@@ -268,8 +347,8 @@ class Window(QMainWindow):
         self.query,self.minutes,self.date=QLineEdit(),QLineEdit(),QLineEdit()
         self.query.addAction(icon("search",self.dark),QLineEdit.LeadingPosition)
         for field,placeholder,width,value in zip((self.query,self.minutes,self.date),
-                ("제목 또는 채널|Title or channel|标题或频道","최소 분|Min (m)|最少分钟","YYYYMMDD"),
-                (0,85,119),saved[1:]):
+                ("제목 또는 채널|Title or channel|标题或频道","최소 길이(분)|Min. minutes|最短时长(分)","시작일|From date|起始日期"),
+                (0,116,128),saved[1:]):
             field.setPlaceholderText(t(placeholder))
             field.setText(value)
             field.setClearButtonEnabled(True)
@@ -278,6 +357,7 @@ class Window(QMainWindow):
             filters.addWidget(field)
             field.textChanged.connect(self.draw)
 
+        self.date.setToolTip(t("시작일|From date|起始日期")+" · 2026-01-31")
         table=self.table=VideoTable(0,5)
         table.setHorizontalHeaderLabels(["✓",t("영상  /  채널|Video  /  Channel|视频 / 频道"),t("길이|Length|时长"),t("게시일|Date|日期"),t("상태|Status|状态")])
         table.verticalHeader().hide()
@@ -296,7 +376,7 @@ class Window(QMainWindow):
         table.itemChanged.connect(self.check)
         table.horizontalHeader().sectionClicked.connect(lambda i:self.choose(True) if i==0 else None)
         left.addWidget(table,1)
-        self.empty=label(left,"","title",1)
+        self.empty=label(left,"","muted",1)
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setWordWrap(True)
         self.stats=label(left,"","metric")
@@ -307,7 +387,7 @@ class Window(QMainWindow):
         self.right.setFixedWidth(272)
         body.addWidget(self.right)
         right=QVBoxLayout(self.right)
-        right.setContentsMargins(14,12,14,12)
+        right.setContentsMargins(12,12,12,8)
         label(right,"저장 설정|Output|保存设置","title")
         area=QScrollArea()
         area.setFrameShape(QFrame.NoFrame)
@@ -318,8 +398,9 @@ class Window(QMainWindow):
         inner.setAutoFillBackground(False)
         output=QVBoxLayout(inner)
         output.setContentsMargins(0,0,3,0)
+        output.setSpacing(4)
         area.setWidget(inner)
-        right.addWidget(area,1)
+        right.addWidget(area,100)
         for name,key,values,labels in [
             ("형식|Format|格式","mode",list(engine.MODES),["1080p","720p","최고 화질|Best|最高画质","MP3","자막|Subtitles|字幕"]),
             ("파일명|Name|文件名","naming",["title","date","channel"],["제목|Title|标题","날짜 + 제목|Date + title|日期 + 标题","채널 + 제목|Channel + title|频道 + 标题"]),
@@ -328,20 +409,26 @@ class Window(QMainWindow):
             f=row(output)
             label(f,name).setFixedWidth(68)
             combo(f,key,values,labels)
-        output.addStretch()
+        area.setMaximumHeight(inner.sizeHint().height()+4)
+        area.setMinimumHeight(44)
         loc=row(right)
-        loc.addStretch()
-        button(loc,"열기|Open|打开",self.open_folder)
-        self.dest=QLineEdit()
-        self.dest.setReadOnly(True)
+        label(loc,"저장 폴더|Folder|保存目录","muted",1)
+        button(loc,"열기|Open|打开",self.open_folder,"folder")
+        button(loc,"변경|Change|更改",self.folder,"","secondary")
+        self.dest=FolderPath()
+        self.dest.setObjectName("muted")
+        self.dest.setTextFormat(Qt.PlainText)
         right.addWidget(self.dest)
-        right.setSpacing(5)
-        button(loc,"폴더 변경|Choose folder|选择目录",self.folder)
+        self.dest.setMinimumHeight(20)
+        self.dest.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+        self.dest.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        right.addStretch(1)
+        right.setSpacing(4)
         self.progress=label(right,"","metric")
         self.bar=QProgressBar()
         self.bar.setRange(0,1000)
         self.bar.setTextVisible(False)
-        self.bar.setFixedHeight(10)
+        self.bar.setFixedHeight(6)
         self.animate=QPropertyAnimation(self.bar,b"value",self.bar)
         self.animate.setDuration(140)
         self.animate.setEasingCurve(QEasingCurve.OutCubic)
@@ -355,7 +442,7 @@ class Window(QMainWindow):
         self.note.setMinimumWidth(0)
         self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         self.verify=button(footer,"본인 확인|Verify|身份验证",self.c.verify,"","primary")
-        button(footer,"오류 보기|Errors|查看错误",lambda:QMessageBox.information(self,"TubeDrop","\n".join(self.c.errors[-5:]) or t("오류 없음|No errors|暂无错误")))
+        button(footer,"오류 보기|Errors|查看错误",lambda:self.prompt("오류 내역|Errors|错误记录","\n".join(self.c.errors[-5:]) or t("오류 없음|No errors|暂无错误")))
         self.keys=[]
         self.cache={}
         table.verticalScrollBar().valueChanged.connect(self.render_rows)
@@ -405,9 +492,9 @@ class Window(QMainWindow):
             if path.is_file():
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
             else:
-                QMessageBox.information(dialog,"TubeDrop",t("파일을 찾을 수 없습니다.|File missing.|文件不存在。"))
+                self.prompt("다운로드 기록|Download history|下载记录",t("파일을 찾을 수 없습니다.|File missing.|文件不存在。"))
         def forget():
-            if self.c._ask(t("파일을 유지하고 기록만 지울까요?|Clear history and keep files?|仅清除记录并保留文件？")):
+            if self.prompt("기록 지우기|Clear history|清除记录",t("저장된 파일은 유지됩니다.|Saved files will be kept.|已保存的文件将保留。"),("기록 지우기|Clear history|清除记录",),True):
                 self.c.history=[h for h in self.c.history if h not in rows]
                 self.c.persist()
                 dialog.accept()
@@ -503,7 +590,7 @@ class Window(QMainWindow):
         table.setVisible(bool(keys))
         self.empty.setVisible(not keys)
         if not keys:
-            msg=t("링크를 붙여넣고 ‘목록 추가’를 누르세요|Paste links above to get started|粘贴链接后点击添加列表")
+            msg=t("아직 목록이 비어 있어요\n위 입력란에 링크를 붙여넣고 Ctrl+Enter를 누르세요|No videos yet\nPaste links above and press Ctrl+Enter|列表为空\n请在上方粘贴链接并按 Ctrl+Enter")
             if c.records:
                 msg=t("조건에 맞는 영상이 없어요|No matches|没有匹配的视频")
             elif c.work.busy():
@@ -521,6 +608,9 @@ class Window(QMainWindow):
         done=sum(c.records[k].get("status") not in ACTIVE for k in c.session if k in c.records)
         fraction=sum(c.progress[k].pct/100 for k in c.session if k in c.progress and k in c.records and c.records[k].get("status") in ACTIVE)
         percent=100*(done+fraction)/max(1,len(c.session))
+        self.stats.setVisible(bool(c.records))
+        self.bar.setVisible(bool(c.session))
+        self.progress.setVisible(bool(c.session))
         self.progress.setText(f"{percent:.1f}%     {done} / {len(c.session)}")
         target=round(percent*10)
         if self.animate.endValue()!=target:
@@ -528,12 +618,10 @@ class Window(QMainWindow):
             self.animate.setStartValue(self.bar.value())
             self.animate.setEndValue(target)
             self.animate.start()
-        if self.dest.text()!=self.p["dest"]:
-            self.dest.setText(self.p["dest"])
-            self.dest.setCursorPosition(len(self.p["dest"]))
-        self.dest.setToolTip(self.p["dest"])
+        if self.dest.toolTip()!=self.p["dest"]:
+            self.dest.setPath(self.p["dest"])
         self.verify.setVisible(bool(c.blocked))
-        msg=c.note or t("저장 권한이 있는 영상만 이용하세요  ·  Ctrl+Enter 목록 추가|Save authorized content only  ·  Ctrl+Enter to add|请仅保存获授权的视频  ·  Ctrl+Enter 添加")
+        msg=c.note or ""
         self.note.setText(msg)
         self.note.setToolTip(msg)
 
