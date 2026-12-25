@@ -1,3 +1,12 @@
+## TubeDrop 1.5.2
+
+[Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.5.2/TubeDrop-1.5.2-Windows-x64-Full.zip)
+
+- 언어와 저장 설정 드롭다운 위아래에 나타나던 검은 띠를 제거했습니다.
+- 도구 메뉴와 다운로드 목록 및 입력란의 우클릭 메뉴에서 모서리 밖으로 배경이 드러나는 문제를 수정했습니다.
+
+기존 앱을 종료하고 전체판 ZIP을 새 폴더에 모두 풀어 TubeDrop.exe를 실행하세요.
+
 ## TubeDrop 1.5.1
 
 [Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.5.1/TubeDrop-1.5.1-Windows-x64-Full.zip)
