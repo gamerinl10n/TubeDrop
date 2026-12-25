@@ -8,7 +8,19 @@ from PySide6.QtWidgets import QApplication, QPushButton
 from PySide6.QtTest import QTest
 import engine
 from TubeDrop import Window, LANG, Choice
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, QPoint
+from PySide6.QtWidgets import QMenu
+
+def check_popup(popup, panel):
+    QTest.qWait(60)
+    assert popup.isVisible()
+    rect=panel.rect().translated(panel.mapTo(popup,QPoint()))
+    mask=popup.mask()
+    print("popup bounds",popup.rect(),rect,mask.boundingRect(),flush=True)
+    assert mask.boundingRect()==rect
+    assert mask.contains(rect.center())
+    for corner in (rect.topLeft(),rect.topRight(),rect.bottomLeft(),rect.bottomRight()):
+        assert not mask.contains(corner)
 
 app=QApplication([])
 app.setStyle("Fusion")
@@ -23,6 +35,7 @@ workers.showPopup()
 QTest.qWait(80)
 view=workers.view()
 assert view.isVisible()
+check_popup(view.window(),view)
 point=view.visualRect(view.model().index(1,0)).center()
 QTest.mouseClick(view.viewport(),Qt.LeftButton,Qt.NoModifier,point)
 assert w.p["workers"]=="2"
@@ -72,6 +85,26 @@ for lang in LANG:
     w.build()
     assert w.links.toPlainText()==link
     QTest.qWait(200)
+    choices=w.centralWidget().findChildren(Choice)
+    assert len(choices)==5
+    for choice in choices:
+        choice.showPopup()
+        check_popup(choice.view().window(),choice.view())
+        choice.hidePopup()
+    tools=w.centralWidget().findChild(QPushButton,"tools")
+    menu=tools.menu()
+    menu.popup(tools.mapToGlobal(tools.rect().bottomLeft()))
+    check_popup(menu,menu)
+    menu.hide()
+    opened=[]
+    def close_menu():
+        popup=app.activePopupWidget()
+        if isinstance(popup,QMenu):
+            opened.append(popup.mask().contains(popup.rect().center()) and not popup.mask().contains(QPoint()))
+            popup.close()
+    QTimer.singleShot(120,close_menu)
+    w.manage(w.table.visualItemRect(w.table.item(0,1)).center())
+    assert opened==[True]
     assert w.table.rowCount()==560
     assert w.table.columnWidth(1)>100
     for button in w.findChildren(QPushButton):
