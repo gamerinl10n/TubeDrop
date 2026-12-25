@@ -29,8 +29,8 @@ jobs:
           gh run download "$run" -n TubeDrop-Windows-x64
           sha256sum --check SHA256SUMS.txt
           for f in *.zip; do unzip -t "$f"; done
-          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" --jq .content | base64 -d | sed '/^## TubeDrop 1\.5\.0/,$d' > notes.md
-          gh release create v1.5.1 TubeDrop-1.5.1-*.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "TubeDrop 1.5.1 · Windows x64" --notes-file notes.md
-          gh release view v1.5.1 --json url,assets,isDraft
-          gh release download v1.5.1 -p '*.zip' -D check
+          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" --jq .content | base64 -d | sed '/^## TubeDrop 1\.5\.1/,$d' > notes.md
+          gh release create v1.5.2 TubeDrop-1.5.2-*.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "TubeDrop 1.5.2 · Windows x64" --notes-file notes.md
+          gh release view v1.5.2 --json url,assets,isDraft
+          gh release download v1.5.2 -p '*.zip' -D check
           (cd check && sha256sum -c ../SHA256SUMS.txt)
