@@ -94,5 +94,20 @@ with patch.object(w.net,"get") as get:
         w.request_images()
         get.assert_called_once()
 print("PASS 5000 rows and thumbnail retry")
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    c.prefs.update(dest=tmp,mode="720p")
+    saved=Path(tmp)/"old"/f"Video [{item}] 720p.mp4"
+    saved.parent.mkdir()
+    saved.write_bytes(b"test")
+    c.incoming.put(("saved",item,("720p",str(saved))))
+    c.poll()
+    with patch.object(c.work,"save") as save:
+        c._save([item])
+        assert not save.call_args.args[0]
+        saved.unlink()
+        c._save([item])
+        assert save.call_args.args[0][0]["id"]==item
+print("PASS history, regroup, missing file")
 w.close()
 print("PASS: Qt",scale,"560 items, localized error, filters, check, progress, resize")
