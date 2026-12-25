@@ -17,6 +17,14 @@ def check_popup(popup, panel):
     rect=panel.rect().translated(panel.mapTo(popup,QPoint()))
     mask=popup.mask()
     print("popup bounds",popup.rect(),rect,mask.boundingRect(),flush=True)
+    if os.environ["QT_SCALE_FACTOR"]=="1.25" and not hasattr(check_popup,"sample"):
+        check_popup.sample=True
+        buf=QBuffer()
+        buf.open(QIODevice.WriteOnly)
+        popup.grab().save(buf,"PNG")
+        payload=base64.b64encode(bytes(buf.data())).decode()
+        for i in range(0,len(payload),3000):
+            print("POPCAP:",payload[i:i+3000])
     assert mask.boundingRect()==rect
     assert mask.contains(rect.center())
     for corner in (rect.topLeft(),rect.topRight(),rect.bottomLeft(),rect.bottomRight()):
@@ -96,6 +104,12 @@ for lang in LANG:
     menu.popup(tools.mapToGlobal(tools.rect().bottomLeft()))
     check_popup(menu,menu)
     menu.hide()
+    for editor in (w.links,w.query,w.minutes,w.date):
+        edit_menu=editor.createStandardContextMenu()
+        edit_menu.popup(editor.mapToGlobal(QPoint()))
+        check_popup(edit_menu,edit_menu)
+        edit_menu.close()
+        edit_menu.deleteLater()
     opened=[]
     def close_menu():
         popup=app.activePopupWidget()
