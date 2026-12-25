@@ -8,7 +8,7 @@ import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Signal, QSaveFile, QIODevice
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
 import engine
 import jobs
@@ -134,16 +134,17 @@ class Controller(QObject):
             self.note = str(exc)
 
     def _ask(self, text):
-        return QMessageBox.question(self.parent(), "TubeDrop", self.tr3(text),
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+        return bool(self.parent().prompt("확인|Confirm|确认",self.tr3(text),("계속|Continue|继续",)))
 
     def _warn(self, text):
-        QMessageBox.warning(self.parent(), "TubeDrop", self.tr3(text))
+        self.parent().prompt("알림|Notice|提示",self.tr3(text))
 
     def clear(self):
         if self.setup or self.work.busy() or self.work.held or self.work.paused:
             return
-        if self._ask("목록만 비울까요? 파일은 유지됩니다.|Clear list and keep files?|清空列表并保留文件？"):
+        if self.parent().prompt("목록 비우기|Clear list|清空列表",
+                self.tr3("목록에서 모든 항목을 지웁니다. 저장된 파일은 유지됩니다.|Remove all entries? Saved files will be kept.|将清空列表，已保存的文件会保留。"),
+                ("목록 비우기|Clear list|清空列表",),True):
             for collection in (self.records, self.selected, self.progress, self.session, self.errors, self.lookup_errors):
                 collection.clear()
             self.note = ""
@@ -180,18 +181,13 @@ class Controller(QObject):
         if self.work.busy() or self.setup or not self.blocked:
             self._warn("실행 중인 작업이 끝나면 다시 시도하세요.|Wait for active jobs to finish.|请等待当前任务结束。")
             return
-        dialog = QMessageBox(self.parent())
-        dialog.setWindowTitle("YouTube")
-        dialog.setText(self.tr3("YouTube 본인 확인이 필요합니다. 브라우저 로그인 상태는 앱으로 전달되지 않습니다."
+        result = self.parent().prompt("YouTube",self.tr3("YouTube 본인 확인이 필요합니다. 브라우저 로그인 상태는 앱으로 전달되지 않습니다."
                                 "|YouTube requires verification. Browser sign-in does not transfer to TubeDrop."
-                                "|YouTube 要求验证身份。浏览器登录状态不会同步到本应用。"))
-        visit = dialog.addButton(self.tr3("YouTube에서 열기|Open YouTube|在 YouTube 打开"),QMessageBox.ActionRole)
-        retry = dialog.addButton(self.tr3("재시도 및 계속|Retry and resume|重试并继续"),QMessageBox.AcceptRole)
-        dialog.addButton(QMessageBox.Close)
-        dialog.exec()
-        if dialog.clickedButton()==visit and self.blocked:
+                                "|YouTube 要求验证身份。浏览器登录状态不会同步到本应用。"),
+                ("YouTube에서 열기|Open YouTube|在 YouTube 打开","재시도 및 계속|Retry and resume|重试并继续"))
+        if result==1 and self.blocked:
             webbrowser.open(engine.normalize(next(iter(self.blocked))))
-        elif dialog.clickedButton()==retry:
+        elif result==2:
             urls = [url for url,key in self.blocked.items() if not key]
             keys = [key for key in self.blocked.values() if key in self.records]
             self._sync()
