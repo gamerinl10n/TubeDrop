@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 import jobs
@@ -24,8 +25,18 @@ class Manager(unittest.TestCase):
         self.assertEqual(q.pending[0][0],key)
         q.control(key,"stop")
         self.assertFalse(q.keys)
-        with subprocess.Popen([sys.executable,"-c","import time;time.sleep(30)"]) as proc:
+        folder=tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        ready=Path(folder.name)/"ready"
+        output=Path(folder.name)/"resumed"
+        code="import pathlib,sys,time;pathlib.Path('ready').touch();sys.stdin.readline();pathlib.Path('resumed').touch();time.sleep(30)"
+        with subprocess.Popen([sys.executable,"-c",code],cwd=folder.name,stdin=subprocess.PIPE) as proc:
             try:
+                for _ in range(100):
+                    if ready.exists():
+                        break
+                    time.sleep(.05)
+                self.assertTrue(ready.exists())
                 token=threading.Event()
                 q.keys.add(key)
                 q.active[token]=proc
@@ -33,7 +44,16 @@ class Manager(unittest.TestCase):
                 q.control(key,"pause")
                 self.assertEqual(events[-1][-1],"paused")
                 self.assertTrue(q.frozen[key])
+                proc.stdin.write(b"go\n")
+                proc.stdin.flush()
+                time.sleep(.3)
+                self.assertFalse(output.exists())
                 q.control(key,"resume")
+                for _ in range(100):
+                    if output.exists():
+                        break
+                    time.sleep(.05)
+                self.assertTrue(output.exists())
                 self.assertFalse(q.frozen)
                 self.assertEqual(events[-1][-1],"running")
                 q.control(key,"stop")

@@ -221,8 +221,7 @@ class Controller(QObject):
         self.session.update(ids)
         pending=[]
         for key in ids:
-            if any(path.is_relative_to(root) and path.is_file() and not path.is_symlink()
-                   and path.stat().st_size>0 and f"[{key}] {engine.MODES[p['mode']]}." in path.name
+            if any(path.is_relative_to(root) and jobs.matches_output(path,key,p["mode"])
                    for path in history.get(key,[])):
                 self.records[key]["status"]="exists"
             else:
@@ -313,7 +312,7 @@ class Controller(QObject):
                 self.setup=False
                 self.note=str(value)
                 if not self.closing:
-                    os.startfile(str(value.parent))
+                    webbrowser.open(value.parent.as_uri())
             elif kind=="available":
                 self.offer_update(value)
             elif kind=="status" and key in self.records:

@@ -102,6 +102,18 @@ with tempfile.TemporaryDirectory() as tmp:
     saved.write_bytes(b"test")
     c.incoming.put(("saved",item,("720p",str(saved))))
     c.poll()
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QTableWidget
+    observed=[]
+    def inspect_history():
+        dialog=app.activeModalWidget()
+        try:
+            observed.append(dialog.findChild(QTableWidget).item(0,3).text())
+        finally:
+            dialog.accept()
+    QTimer.singleShot(100,inspect_history)
+    w.show_history()
+    assert observed==[saved.name]
     with patch.object(c.work,"save") as save:
         c._save([item])
         assert not save.call_args.args[0]

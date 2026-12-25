@@ -9,7 +9,7 @@ for name, path in [("Python",base/"LICENSE.txt"),("Tcl",base/"tcl/tcl8.6/license
                    ("Tk",base/"tcl/tk8.6/license.terms")]:
     if path.is_file():
         notices.append(name+"\n"+path.read_text(encoding="utf-8", errors="replace"))
-for name in ["Pillow", "PySide6-Essentials", "shiboken6", "pyinstaller"]:
+for name in ["psutil", "Pillow", "PySide6-Essentials", "shiboken6", "pyinstaller"]:
     package = distribution(name)
     for path in package.files or []:
         if path.name.lower().startswith(("license", "copying", "notice","lgpl","gpl")) and path.suffix in ("",".txt",".md",".html"):

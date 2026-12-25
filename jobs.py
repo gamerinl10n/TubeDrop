@@ -1,4 +1,4 @@
-"""Thread-safe TubeDrop queue. emit must enqueue messages, never call Tk directly."""
+"""Thread-safe TubeDrop queue. emit must enqueue messages, never call widgets directly."""
 from collections import deque
 from datetime import datetime, timezone
 import json
@@ -80,13 +80,19 @@ def command(key, dest, mode, naming):
     return args
 
 
-def output_file(dest, key, mode):
+def matches_output(p, key, mode):
     tag = engine.MODES[mode]
     pattern = re.escape(f"[{key}] {tag}") + {
         "mp3": r"\.mp3", "subs": r"\.[\w.-]+\.srt"
     }.get(tag, r"\.mp4") + "$"
-    return next((p for p in dest.iterdir() if re.search(pattern, p.name)
-                 and not p.is_symlink() and p.is_file() and p.stat().st_size > 0), None)
+    try:
+        return bool(re.search(pattern,p.name) and not p.is_symlink() and p.is_file() and p.stat().st_size>0)
+    except OSError:
+        return False
+
+
+def output_file(dest,key,mode):
+    return next((p for p in dest.iterdir() if matches_output(p,key,mode)),None)
 
 
 def complete(dest, key, mode):
