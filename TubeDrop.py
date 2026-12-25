@@ -49,6 +49,16 @@ class Choice(QComboBox):
         painter.end()
 
 
+class FolderPath(QLabel):
+    def setPath(self,path):
+        self.setToolTip(path)
+        self.setText(self.fontMetrics().elidedText(path,Qt.ElideMiddle,max(0,self.contentsRect().width()-8)))
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        self.setPath(self.toolTip())
+
+
 class VideoTable(QTableWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -238,7 +248,7 @@ class Window(QMainWindow):
         self.setCentralWidget(canvas)
         main=QVBoxLayout(canvas)
         main.setContentsMargins(16,12,16,8)
-        main.setSpacing(12)
+        main.setSpacing(8)
 
         def row(layout):
             line=QHBoxLayout()
@@ -315,7 +325,7 @@ class Window(QMainWindow):
 
         line=row(card(main))
         self.links=Links()
-        self.links.setFixedHeight(58)
+        self.links.setFixedHeight(52)
         self.links.setPlaceholderText(t("YouTube 영상 · 채널 · 재생목록 링크를 한 줄에 하나씩 입력하세요|Paste or drop one YouTube link per line|每行粘贴一个 YouTube 链接"))
         self.links.setPlainText(saved[0])
         self.links.setToolTip(t("Ctrl+Enter로 목록 추가|Ctrl+Enter to add links|Ctrl+Enter 添加链接"))
@@ -377,7 +387,7 @@ class Window(QMainWindow):
         self.right.setFixedWidth(272)
         body.addWidget(self.right)
         right=QVBoxLayout(self.right)
-        right.setContentsMargins(14,12,14,12)
+        right.setContentsMargins(12,12,12,8)
         label(right,"저장 설정|Output|保存设置","title")
         area=QScrollArea()
         area.setFrameShape(QFrame.NoFrame)
@@ -388,8 +398,9 @@ class Window(QMainWindow):
         inner.setAutoFillBackground(False)
         output=QVBoxLayout(inner)
         output.setContentsMargins(0,0,3,0)
+        output.setSpacing(4)
         area.setWidget(inner)
-        right.addWidget(area,10)
+        right.addWidget(area,100)
         for name,key,values,labels in [
             ("형식|Format|格式","mode",list(engine.MODES),["1080p","720p","최고 화질|Best|最高画质","MP3","자막|Subtitles|字幕"]),
             ("파일명|Name|文件名","naming",["title","date","channel"],["제목|Title|标题","날짜 + 제목|Date + title|日期 + 标题","채널 + 제목|Channel + title|频道 + 标题"]),
@@ -404,17 +415,20 @@ class Window(QMainWindow):
         label(loc,"저장 폴더|Folder|保存目录","muted",1)
         button(loc,"열기|Open|打开",self.open_folder,"folder")
         button(loc,"변경|Change|更改",self.folder,"","secondary")
-        self.dest=label(right,"")
-        self.dest.setMinimumHeight(24)
+        self.dest=FolderPath()
+        self.dest.setObjectName("muted")
+        self.dest.setTextFormat(Qt.PlainText)
+        right.addWidget(self.dest)
+        self.dest.setMinimumHeight(20)
         self.dest.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         self.dest.setTextInteractionFlags(Qt.TextSelectableByMouse)
         right.addStretch(1)
-        right.setSpacing(8)
+        right.setSpacing(4)
         self.progress=label(right,"","metric")
         self.bar=QProgressBar()
         self.bar.setRange(0,1000)
         self.bar.setTextVisible(False)
-        self.bar.setFixedHeight(10)
+        self.bar.setFixedHeight(6)
         self.animate=QPropertyAnimation(self.bar,b"value",self.bar)
         self.animate.setDuration(140)
         self.animate.setEasingCurve(QEasingCurve.OutCubic)
@@ -604,8 +618,8 @@ class Window(QMainWindow):
             self.animate.setStartValue(self.bar.value())
             self.animate.setEndValue(target)
             self.animate.start()
-        self.dest.setText(self.dest.fontMetrics().elidedText(self.p["dest"],Qt.ElideMiddle,214))
-        self.dest.setToolTip(self.p["dest"])
+        if self.dest.toolTip()!=self.p["dest"]:
+            self.dest.setPath(self.p["dest"])
         self.verify.setVisible(bool(c.blocked))
         msg=c.note or ""
         self.note.setText(msg)
