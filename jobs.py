@@ -1,4 +1,4 @@
-"""Thread-safe TubeDrop queue. emit must enqueue messages, never call Tk directly."""
+"""Thread-safe TubeDrop queue. emit must enqueue messages, never call widgets directly."""
 from collections import deque
 from datetime import datetime, timezone
 import json
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import threading
 
+import psutil
 import engine
 from transfer import estimate
 
@@ -79,13 +80,23 @@ def command(key, dest, mode, naming):
     return args
 
 
-def complete(dest, key, mode):
+def matches_output(p, key, mode):
     tag = engine.MODES[mode]
     pattern = re.escape(f"[{key}] {tag}") + {
         "mp3": r"\.mp3", "subs": r"\.[\w.-]+\.srt"
     }.get(tag, r"\.mp4") + "$"
-    return any(re.search(pattern, p.name) and not p.is_symlink() and p.is_file()
-               and p.stat().st_size > 0 for p in dest.iterdir())
+    try:
+        return bool(re.search(pattern,p.name) and not p.is_symlink() and p.is_file() and p.stat().st_size>0)
+    except OSError:
+        return False
+
+
+def output_file(dest,key,mode):
+    return next((p for p in dest.iterdir() if matches_output(p,key,mode)),None)
+
+
+def complete(dest, key, mode):
+    return output_file(dest,key,mode) is not None
 
 
 def terminate(proc):
@@ -114,10 +125,12 @@ class Queue:
         self.lock = threading.RLock()
         self.pending = deque()
         self.active = {}
+        self.tokens = {}
+        self.held = {}
+        self.frozen = {}
         self.keys = set()
         self.limit = 1
         self.paused = False
-        self.epoch = threading.Event()
 
     def busy(self):
         with self.lock:
@@ -149,11 +162,68 @@ class Queue:
                 self.emit("status", key, "queued")
             self._pump()
 
+    def control(self, key, action):
+        with self.lock:
+            if not key or key not in self.keys:
+                return
+            if key in self.held:
+                if action == "resume":
+                    self.pending.appendleft((key,self.held.pop(key)))
+                    self.emit("status",key,"queued")
+                    self._pump()
+                elif action == "stop":
+                    self.held.pop(key)
+                    self.keys.discard(key)
+                    self.emit("status",key,"stopped")
+                return
+            for entry in self.pending:
+                if entry[0] == key:
+                    if action in ("pause","stop"):
+                        self.pending.remove(entry)
+                        self.held[key] = entry[1]
+                        self.emit("status",key,"paused")
+                        if action == "stop":
+                            self.control(key,"stop")
+                    return
+            token = self.tokens.get(key)
+            proc = self.active.get(token)
+            if action == "stop" and token:
+                token.set()
+                if proc is not None:
+                    threading.Thread(target=terminate,args=(proc,),daemon=True).start()
+            elif action == "resume" and key in self.frozen:
+                self._thaw(key)
+                self.emit("status",key,"running")
+            elif action == "pause" and key not in self.frozen and proc is not None and proc.poll() is None:
+                self.frozen[key] = []
+                try:
+                    root = psutil.Process(proc.pid)
+                    root.suspend()
+                    self.frozen[key].append(root)
+                    for child in root.children(recursive=True):
+                        child.suspend()
+                        self.frozen[key].append(child)
+                    self.emit("status",key,"paused")
+                except psutil.Error as exc:
+                    self._thaw(key)
+                    self.emit("error",key,str(exc))
+
+    def _thaw(self,key):
+        while self.frozen.get(key):
+            try:
+                self.frozen[key][-1].resume()
+            except psutil.NoSuchProcess:
+                pass
+            self.frozen[key].pop()
+        self.frozen.pop(key,None)
+
     def cancel(self):
         with self.lock:
             self.paused = False
-            self.epoch.set()
-            self.epoch = threading.Event()
+            for key in list(self.held):
+                self.control(key,"stop")
+            for token in self.active:
+                token.set()
             while self.pending:
                 key, _ = self.pending.popleft()
                 if key:
@@ -173,11 +243,14 @@ class Queue:
             return
         while self.pending and len(self.active) < self.limit:
             key, task = self.pending.popleft()
-            token = object()
+            token = threading.Event()
+            if key:
+                self.tokens[key] = token
             self.active[token] = None
-            threading.Thread(target=self._run, args=(token, self.epoch, key, task), daemon=True).start()
+            threading.Thread(target=self._run, args=(token, key, task), daemon=True).start()
 
-    def _run(self, token, stop, key, task):
+    def _run(self, token, key, task):
+        stop = token
         result = "failed"
         try:
             if key:
@@ -185,7 +258,9 @@ class Queue:
                 item, folder, mode, naming, grouping = task
                 dest = destination(folder, item, grouping)
                 dest.mkdir(parents=True, exist_ok=True)
-                if complete(dest, key, mode):
+                saved = output_file(dest,key,mode)
+                if saved:
+                    self.emit("saved",key,(mode,str(saved)))
                     result = "exists"
                     return
                 required = estimate(item,mode)
@@ -233,11 +308,14 @@ class Queue:
                         last = line[:400]
                 if proc.wait():
                     raise RuntimeError(last or f"yt-dlp error {proc.returncode}")
-            if key and not complete(dest, key, mode):
+            saved = output_file(dest,key,mode) if key else None
+            if key and not saved:
                 if mode == "자막":
                     result = "nosubs"
                     return
                 raise OSError("Output file missing or empty")
+            if key:
+                self.emit("saved",key,(mode,str(saved)))
             result = "done"
         except Exception as exc:
             if not stop.is_set():
@@ -250,6 +328,8 @@ class Queue:
         finally:
             with self.lock:
                 del self.active[token]
+                self.tokens.pop(key,None)
+                self.frozen.pop(key,None)
                 if key:
                     self.keys.discard(key)
                     self.emit("status", key, "stopped" if stop.is_set() else result)

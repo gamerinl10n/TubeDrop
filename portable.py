@@ -22,7 +22,7 @@ def missing(root):
 
 
 def _open(url):
-    return urlopen(Request(url, headers={"User-Agent": "TubeDrop/1.3"}), timeout=45)
+    return urlopen(Request(url, headers={"User-Agent": "TubeDrop/1.5"}), timeout=45)
 
 
 PINNED = {
@@ -111,7 +111,7 @@ def install(root, report, *, latest=False):
                 raise FileExistsError(root / name)
 
 
-VERSION = "1.3.0"
+VERSION = "1.5.0"
 
 
 def check_app():
@@ -180,3 +180,28 @@ def tool_error(exc, lang):
             pass
         return msg
     return ("도구 서버 요청 실패", "Tool server request failed", "工具服务器请求失败")[i] + f" (HTTP {exc.code})"
+
+def fetch_app(tag, folder):
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+",tag):
+        raise ValueError("Invalid release")
+    name=f"TubeDrop-{tag[1:]}-Windows-x64-Full.zip"
+    base=f"https://github.com/gamerinl10n/TubeDrop/releases/download/{tag}/"
+    folder.mkdir(parents=True,exist_ok=True)
+    target=folder/name
+    with _open(base+"SHA256SUMS.txt") as src:
+        lines=src.read(16384).decode("ascii").splitlines()
+    digest=next((line[:64] for line in lines if re.fullmatch("[a-f0-9]{64}  "+re.escape(name),line)),None)
+    if not digest:
+        raise ValueError("Missing checksum")
+    if target.exists():
+        if target.is_file() and _digest(target).hex()==digest:
+            return target
+        raise FileExistsError(str(target))
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        part=Path(tmp)/name
+        with _open(base+name) as src, part.open("xb") as out:
+            shutil.copyfileobj(src,out)
+        if _digest(part).hex()!=digest:
+            raise ValueError("ZIP checksum mismatch")
+        part.rename(target)
+    return target

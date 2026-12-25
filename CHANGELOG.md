@@ -1,3 +1,14 @@
+## TubeDrop 1.5.0
+
+[Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.5.0/TubeDrop-1.5.0-Windows-x64-Full.zip)
+
+기존 앱을 닫고 새 폴더에 압축을 모두 푼 뒤 TubeDrop.exe를 실행하세요. _internal 폴더를 유지하세요.
+
+- 목록에서 우클릭해 한 건만 일시정지, 재개 또는 중지할 수 있습니다. 오래 멈추면 연결이 끊길 수 있습니다.
+- 도구 메뉴에서 최근 1,000개 파일의 기록과 저장 폴더를 확인할 수 있습니다.
+- 같은 저장 위치 아래 같은 영상과 형식의 파일이 있으면 건너뜁니다. 삭제된 파일은 다시 받을 수 있습니다.
+- 시작할 때 새 버전을 확인합니다. 동의하면 전체판 ZIP을 받아 SHA-256을 검사합니다. 설치는 직접 진행합니다.
+
 ## TubeDrop 1.4.0
 
 [Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.4.0/TubeDrop-1.4.0-Windows-x64-Full.zip)

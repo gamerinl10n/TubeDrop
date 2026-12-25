@@ -1,5 +1,6 @@
 """Qt owner of the queue, desktop session state and asynchronous tool lifecycle."""
 import json
+from datetime import datetime
 import os
 import queue
 import threading
@@ -17,12 +18,13 @@ from transfer import Meter, merge
 STATE = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "TubeDrop" / "queue.json"
 LANG = ["한국어", "English", "简体中文"]
 STATUS = {
+    "paused":"일시정지|Paused|已暂停",
     "idle": "대기|Ready|待处理", "queued": "예약|Queued|排队中",
     "running": "저장 중|Saving|下载中", "failed": "실패|Failed|失败",
     "done": "완료|Saved|已保存", "exists": "파일 있음|On disk|已有文件",
     "stopped": "중지됨|Stopped|已停止", "nosubs": "자막 없음|No subtitles|无字幕",
 }
-ACTIVE = {"queued", "running"}
+ACTIVE = {"queued", "running", "paused"}
 
 
 class Controller(QObject):
@@ -34,6 +36,7 @@ class Controller(QObject):
         self.visible = None
         self.progress, self.blocked = {}, {}
         self.lookup_errors, self.errors = [], []
+        self.history = []
         self.session = set()
         self.note = ""
         self.setup = self.closing = self.was_busy = False
@@ -50,6 +53,33 @@ class Controller(QObject):
         self.timer = QTimer(self, interval=100)
         self.timer.timeout.connect(self.poll)
         self.timer.start()
+        if not smoke and self.prefs.get("updates",True):
+            QTimer.singleShot(1800,self.check_background)
+
+    def check_background(self):
+        def check():
+            try:
+                tag = portable.check_app()
+                if tag:
+                    self.incoming.put(("available","",tag))
+            except Exception:
+                return
+        if not self.closing:
+            threading.Thread(target=check,daemon=True).start()
+
+    def offer_update(self,tag):
+        if self.closing or self.setup:
+            return
+        if not self._ask(tag+" "+self.tr3("전체판 ZIP을 다운로드 폴더에 받을까요?|Download Full ZIP to Downloads?|将完整版下载到下载文件夹？")):
+            return
+        self.setup=True
+        self.note=self.tr3("업데이트 다운로드 중…|Downloading update…|正在下载更新…")
+        def download():
+            try:
+                self.incoming.put(("package","",portable.fetch_app(tag,Path.home()/"Downloads")))
+            except Exception as exc:
+                self.incoming.put(("setup_error","",str(exc)))
+        threading.Thread(target=download,daemon=True).start()
 
     def _sync(self):
         engine.LANGUAGE = self.prefs["lang"]
@@ -67,6 +97,9 @@ class Controller(QObject):
             value = data.get(key)
             if isinstance(value,str) and value in choices:
                 self.prefs[key] = value
+        self.prefs["updates"] = data.get("updates",True) is True
+        if isinstance(data.get("history"),list):
+            self.history=[h for h in data["history"][:1000] if isinstance(h,list) and len(h)==5 and all(isinstance(x,str) for x in h)]
         self.prefs["dark"] = data.get("dark") is True
         dest = data.get("dest")
         if isinstance(dest,str) and Path(dest).is_absolute():
@@ -92,7 +125,7 @@ class Controller(QObject):
         self.flush.stop()
         try:
             STATE.parent.mkdir(parents=True, exist_ok=True)
-            data = dict(self.prefs, items=list(self.records.values()), checked=list(self.selected))
+            data = dict(self.prefs, history=self.history, items=list(self.records.values()), checked=list(self.selected))
             payload = json.dumps(data,ensure_ascii=False).encode("utf-8")
             file = QSaveFile(str(STATE))
             if not file.open(QIODevice.OpenModeFlag.WriteOnly) or file.write(payload)!=len(payload) or not file.commit():
@@ -108,7 +141,7 @@ class Controller(QObject):
         QMessageBox.warning(self.parent(), "TubeDrop", self.tr3(text))
 
     def clear(self):
-        if self.setup or self.work.busy() or self.work.paused:
+        if self.setup or self.work.busy() or self.work.held or self.work.paused:
             return
         if self._ask("목록만 비울까요? 파일은 유지됩니다.|Clear list and keep files?|清空列表并保留文件？"):
             for collection in (self.records, self.selected, self.progress, self.session, self.errors, self.lookup_errors):
@@ -180,9 +213,22 @@ class Controller(QObject):
 
     def _save(self, ids):
         p = self.prefs
+        history = {}
+        for _,key,mode,_,path in self.history:
+            if mode==p["mode"]:
+                history.setdefault(key,[]).append(Path(path))
+        root=Path(p["dest"]).resolve()
+        self.session.update(ids)
+        pending=[]
+        for key in ids:
+            if any(jobs.matches_output(path,key,p["mode"]) and path.resolve().is_relative_to(root)
+                   for path in history.get(key,[])):
+                self.records[key]["status"]="exists"
+            else:
+                pending.append(key)
+        ids=pending
         self.work.save([dict(self.records[k]) for k in ids],p["dest"],p["mode"],
                        int(p["workers"]),p["naming"],p["group"])
-        self.session.update(ids)
         for key in ids:
             self.records[key]["status"] = "queued"
             self.progress.pop(key,None)
@@ -216,7 +262,7 @@ class Controller(QObject):
             if portable.missing(engine.ROOT):
                 self.tools("install",(action,text))
                 return
-            if not self.work.busy():
+            if not self.work.busy() and not self.work.held:
                 self.session.clear()
                 self.lookup_errors.clear()
                 self.errors.clear()
@@ -257,6 +303,18 @@ class Controller(QObject):
                 self.records[key] = dict(row,id=key)
                 if not self.flush.isActive():
                     self.flush.start()
+            elif kind=="saved" and key in self.records:
+                mode,path=value
+                entry=[datetime.now().strftime("%Y-%m-%d %H:%M"),key,mode,str(self.records[key].get("title") or key),path]
+                self.history=[entry]+[h for h in self.history if h[4]!=path][:999]
+                self.flush.start()
+            elif kind=="package":
+                self.setup=False
+                self.note=str(value)
+                if not self.closing:
+                    webbrowser.open(value.parent.as_uri())
+            elif kind=="available":
+                self.offer_update(value)
             elif kind=="status" and key in self.records:
                 self.records[key]["status"] = value
                 if not self.flush.isActive():
@@ -290,8 +348,8 @@ class Controller(QObject):
                 if not self.closing:
                     if not value:
                         self.note = self.tr3("최신 버전입니다.|Up to date.|已是最新版本。")
-                    elif self._ask(str(value)+"\n"+self.tr3("릴리스 열기|Open release page?|打开发布页？")):
-                        webbrowser.open("https://github.com/gamerinl10n/TubeDrop/releases/latest")
+                    else:
+                        self.offer_update(value)
         busy = self.work.busy() or not self.incoming.empty()
         if self.was_busy and not busy and not self.closing:
             dirty = True
@@ -300,6 +358,8 @@ class Controller(QObject):
             failed = sum(self.records[k].get("status")=="failed" for k in self.session if k in self.records)
             if self.blocked:
                 self.note = self.tr3("YouTube 본인 확인 필요 · 대기열 일시 정지|Verification required · Queue paused|需要验证身份 · 队列已暂停")
+            elif self.work.held:
+                self.note=self.tr3("일시정지된 항목 있음|Items paused|有已暂停的项目")
             elif self.lookup_errors:
                 self.note = self.tr3("조회 실패|Lookup failures|加载失败")+f" {len(self.lookup_errors)}  ·  "+self.lookup_message()
             else:
@@ -311,9 +371,9 @@ class Controller(QObject):
             self.parent().close()
 
     def close_ok(self):
-        if self.work.busy() or self.work.paused or self.setup or not self.incoming.empty():
+        if self.work.busy() or self.work.held or self.work.paused or self.setup or not self.incoming.empty():
             if not self.closing:
-                if (self.work.busy() or self.work.paused or self.setup) and not self._ask(
+                if (self.work.busy() or self.work.held or self.work.paused or self.setup) and not self._ask(
                         "다운로드를 멈추고 종료할까요? 도구 준비는 완료 후 종료됩니다."
                         "|Stop downloads and exit after setup?|停止下载并在工具准备完毕后退出？"):
                     return False

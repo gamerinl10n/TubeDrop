@@ -94,5 +94,32 @@ with patch.object(w.net,"get") as get:
         w.request_images()
         get.assert_called_once()
 print("PASS 5000 rows and thumbnail retry")
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    c.prefs.update(dest=tmp,mode="720p")
+    saved=Path(tmp)/"old"/f"Video [{item}] 720p.mp4"
+    saved.parent.mkdir()
+    saved.write_bytes(b"test")
+    c.incoming.put(("saved",item,("720p",str(saved))))
+    c.poll()
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QTableWidget
+    observed=[]
+    def inspect_history():
+        dialog=app.activeModalWidget()
+        try:
+            observed.append(dialog.findChild(QTableWidget).item(0,3).text())
+        finally:
+            dialog.accept()
+    QTimer.singleShot(100,inspect_history)
+    w.show_history()
+    assert observed==[saved.name]
+    with patch.object(c.work,"save") as save:
+        c._save([item])
+        assert not save.call_args.args[0], (c.history,c.prefs,item, saved.resolve(),Path(tmp).resolve())
+        saved.unlink()
+        c._save([item])
+        assert save.call_args.args[0][0]["id"]==item
+print("PASS history, regroup, missing file")
 w.close()
 print("PASS: Qt",scale,"560 items, localized error, filters, check, progress, resize")

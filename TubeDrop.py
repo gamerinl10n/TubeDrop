@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
     QLineEdit, QPlainTextEdit, QComboBox, QMenu, QTableWidget, QTableWidgetItem,
     QStyledItemDelegate, QHeaderView, QAbstractItemView, QProgressBar, QFileDialog,
-    QMessageBox, QWidget, QScrollArea, QSizePolicy, 
+    QDialog, QMessageBox, QWidget, QScrollArea, QSizePolicy, 
 )
 
 import engine
@@ -238,6 +238,11 @@ class Window(QMainWindow):
                              ("도구 업데이트|Update tools|更新工具","update"),
                              ("앱 버전 확인|Check version|检查版本","check")]:
             menu.addAction(t(title),lambda checked=False,a=action:self.c.tools(a))
+        menu.addAction(t("다운로드 기록|Download history|下载记录"),self.show_history)
+        auto=menu.addAction(t("시작 시 업데이트 확인|Check on startup|启动时检查更新"))
+        auto.setCheckable(True)
+        auto.setChecked(p.get("updates",True))
+        auto.toggled.connect(lambda value:self.pref("updates",value))
         tools.setMenu(menu)
 
         line=row(card(main))
@@ -286,6 +291,8 @@ class Window(QMainWindow):
         table.setSelectionMode(QAbstractItemView.NoSelection)
         table.setShowGrid(False)
         table.cellClicked.connect(lambda r,col:self.toggle(r) if col else None)
+        table.setContextMenuPolicy(Qt.CustomContextMenu)
+        table.customContextMenuRequested.connect(self.manage)
         table.itemChanged.connect(self.check)
         table.horizontalHeader().sectionClicked.connect(lambda i:self.choose(True) if i==0 else None)
         left.addWidget(table,1)
@@ -355,6 +362,63 @@ class Window(QMainWindow):
         table.verticalScrollBar().rangeChanged.connect(self.render_rows, Qt.QueuedConnection)
         self.draw()
 
+    def manage(self,pos):
+        row=self.table.rowAt(pos.y())
+        if row<0:
+            return
+        key=self.keys[row]
+        state=self.c.records[key].get("status")
+        menu=QMenu(self)
+        if state in ACTIVE:
+            action="resume" if state=="paused" else "pause"
+            label="재개|Resume|继续" if action=="resume" else "일시정지|Pause|暂停"
+            menu.addAction(self.t(label),lambda:self.c.work.control(key,action))
+            menu.addAction(self.t("이 항목 중지|Stop item|停止此项"),lambda:self.c.work.control(key,"stop"))
+        menu.addAction(self.t("다운로드 기록|Download history|下载记录"),self.show_history)
+        menu.exec(self.table.viewport().mapToGlobal(pos))
+        menu.deleteLater()
+
+    def show_history(self):
+        t=self.t
+        dialog=QDialog(self)
+        dialog.setWindowTitle(t("다운로드 기록|Download history|下载记录"))
+        layout=QVBoxLayout(dialog)
+        rows=list(self.c.history)
+        table=QTableWidget(len(rows),4)
+        table.setHorizontalHeaderLabels([t(x) for x in ("날짜|Date|日期","형식|Format|格式","제목|Title|标题","파일|File|文件")])
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        table.horizontalHeader().setSectionResizeMode(2,QHeaderView.Stretch)
+        table.setColumnWidth(0,155)
+        table.setColumnWidth(3,200)
+        for i,(date,key,mode,title,path) in enumerate(rows):
+            for j,value in enumerate((date,mode,title,Path(path).name)):
+                cell=QTableWidgetItem(value)
+                cell.setToolTip(path)
+                table.setItem(i,j,cell)
+        layout.addWidget(table)
+        def reveal():
+            i=table.currentRow()
+            if i<0:
+                return
+            path=Path(rows[i][4])
+            if path.is_file():
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+            else:
+                QMessageBox.information(dialog,"TubeDrop",t("파일을 찾을 수 없습니다.|File missing.|文件不存在。"))
+        def forget():
+            if self.c._ask(t("파일을 유지하고 기록만 지울까요?|Clear history and keep files?|仅清除记录并保留文件？")):
+                self.c.history=[h for h in self.c.history if h not in rows]
+                self.c.persist()
+                dialog.accept()
+        for title,slot in [("폴더 열기|Open folder|打开文件夹",reveal),("기록 지우기|Clear history|清除记录",forget)]:
+            button=QPushButton(t(title))
+            button.clicked.connect(slot)
+            layout.addWidget(button)
+        dialog.resize(740,420)
+        dialog.exec()
+        dialog.deleteLater()
+
     def clear_list(self):
         self.c.clear()
         if not self.c.records:
@@ -398,7 +462,7 @@ class Window(QMainWindow):
                 day=(("≈" if r.get("date_approx") else "")+d) if d else "—"
                 state=r.get("status","idle")
                 m=c.progress.get(k) if state in ACTIVE else None
-                status=f"{m.pct:.1f}%" if m else t(STATUS.get(state,state))
+                status=f"{m.pct:.1f}%" if m and state!="paused" else t(STATUS.get(state,state))
                 title=r.get("title") or k
                 channel=r.get("channel") or "—"
                 tip="\n".join([title,channel,day,m.detail if m else status])
