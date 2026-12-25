@@ -7,7 +7,8 @@ from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtWidgets import QApplication, QPushButton
 from PySide6.QtTest import QTest
 import engine
-from TubeDrop import Window, LANG
+from TubeDrop import Window, LANG, Choice
+from PySide6.QtCore import QTimer
 
 app=QApplication([])
 app.setStyle("Fusion")
@@ -15,6 +16,26 @@ w=Window(smoke=True)
 w.resize(1020,660)
 w.show()
 c=w.c
+app.processEvents()
+assert not w.progress.isVisible() and not w.bar.isVisible()
+workers=next(box for box in w.findChildren(Choice) if box.itemText(0)=="1")
+workers.showPopup()
+QTest.qWait(80)
+view=workers.view()
+assert view.isVisible()
+point=view.visualRect(view.model().index(1,0)).center()
+QTest.mouseClick(view.viewport(),Qt.LeftButton,Qt.NoModifier,point)
+assert w.p["workers"]=="2"
+workers.setCurrentIndex(0)
+observed=[]
+def cancel_clear():
+    modal=app.activeModalWidget()
+    if modal:
+        observed.extend(b.text() for b in modal.findChildren(QPushButton))
+        QTest.keyClick(modal,Qt.Key_Escape)
+QTimer.singleShot(80,cancel_clear)
+w.clear_list()
+assert w.t("취소|Cancel|取消") in observed and w.t("목록 비우기|Clear list|清空列表") in observed
 engine.ROOT=Path("dist").resolve()
 link="https://youtu.be/abcdefghijk"
 w.links.setPlainText(link)
