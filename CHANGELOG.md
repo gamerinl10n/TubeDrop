@@ -1,3 +1,13 @@
+## TubeDrop 1.6.0
+
+[Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.6.0/TubeDrop-1.6.0-Windows-x64-Full.zip) · [경량판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.6.0/TubeDrop-1.6.0-Windows-x64-Lite.zip)
+
+- 저장 목록에 잘못된 상태 값이 있어도 앱을 열 수 있습니다. 해당 항목은 대기로 표시하고 다른 항목과 선택은 유지합니다.
+- 제목이나 채널 등 표시 정보의 형식이 잘못된 경우 해당 정보만 제외합니다. 항목을 선택하고 **상세 조회**를 누르면 정보를 다시 가져올 수 있습니다.
+- 전체판에 포함된 보조 도구의 소스 링크를 갱신했습니다.
+
+기존 앱을 종료하고 ZIP을 새 폴더에 모두 풀어 TubeDrop.exe를 실행하세요. 경량판은 처음 실행한 뒤 **도구 → 도구 준비**를 선택하세요.
+
 ## TubeDrop 1.5.2
 
 [Windows x64 전체판](https://github.com/gamerinl10n/TubeDrop/releases/download/v1.5.2/TubeDrop-1.5.2-Windows-x64-Full.zip)
