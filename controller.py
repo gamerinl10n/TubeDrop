@@ -108,7 +108,16 @@ class Controller(QObject):
             for item in data["items"]:
                 key = item.get("id") if isinstance(item,dict) else None
                 if isinstance(key,str) and engine.VIDEO.fullmatch(key):
-                    if item.get("status") in ACTIVE:
+                    for field in ("title", "channel", "date", "thumbnail"):
+                        if not isinstance(item.get(field), str):
+                            item.pop(field, None)
+                    for field in ("duration", "size"):
+                        if field in item and not isinstance(item[field], int):
+                            item[field] = jobs.number(item[field])
+                    status = item.get("status")
+                    if not isinstance(status, str) or status not in STATUS:
+                        item["status"] = "idle"
+                    elif status in ACTIVE:
                         item["status"] = "stopped"
                     self.records[key] = item
         if isinstance(data.get("checked"),list):
