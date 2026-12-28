@@ -1,5 +1,9 @@
 # TubeDrop
 
+[English guide](https://github.com/gamerinl10n/TubeDrop/blob/master/README.en.md) · [Code signing policy](https://github.com/gamerinl10n/TubeDrop/blob/master/SIGNING.md) · [Privacy policy](https://github.com/gamerinl10n/TubeDrop/blob/master/PRIVACY.md)
+
+TubeDrop v1.6.0은 서명되지 않은 배포본입니다. 향후 버전을 위한 SignPath Foundation 무료 서명을 준비하고 있습니다.
+
 처음 사용한다면 **Windows x64 전체판(Full)**을 받으세요. 영상 링크를 붙여 넣고 **목록 추가 → 항목 선택 → 선택 항목 저장** 순서로 진행합니다.
 ZIP을 모두 풀고 `_internal` 폴더를 실행 파일과 같은 위치에 유지하세요. Qt 라이선스 안내는 NOTICES.txt에 포함됩니다.
 
